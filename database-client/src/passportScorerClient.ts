@@ -125,7 +125,8 @@ export class PassportDatabase implements DataStorageBase {
       axios.patch(`${this.passportScorerUrl}/stamps/bulk`, body, {
         headers: { Authorization: `Bearer ${this.token}` },
       }),
-      "patch"
+      "patch",
+      true
     );
   };
 

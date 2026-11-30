@@ -15,12 +15,12 @@ export const useOneClickVerification = () => {
   const { passport, allPlatforms, handlePatchStamps } = useContext(CeramicContext);
   const { success } = useMessage();
 
-  const initiateVerification = async function (address: string, dbAccessToken: string) {
+  const initiateVerification = async function (address: string, dbAccessToken: string): Promise<boolean> {
     datadogLogs.logger.info("Initiating one click verification", { address });
 
     setUserVerificationState({
-      ...verificationState,
       loading: true,
+      success: false,
     });
 
     try {
@@ -28,18 +28,12 @@ export const useOneClickVerification = () => {
 
       if (possiblePlatforms.length === 0) {
         setUserVerificationState({
-          ...verificationState,
           success: true,
           loading: false,
         });
         // Nothing to do
-        return;
+        return true;
       }
-
-      setUserVerificationState({
-        ...verificationState,
-        loading: true,
-      });
 
       const validatedProviderIds = possiblePlatforms
         .map((platform) =>
@@ -74,10 +68,11 @@ export const useOneClickVerification = () => {
         })
         .filter((patch): patch is StampPatch => patch !== null);
 
+      if (stampPatches.length === 0) throw new Error("Passport did not issue any stamps to save");
+
       await handlePatchStamps(stampPatches);
 
       setUserVerificationState({
-        ...verificationState,
         loading: false,
         success: true,
       });
@@ -88,14 +83,16 @@ export const useOneClickVerification = () => {
       });
 
       datadogLogs.logger.info("Successfully completed one click verification", { address });
+      return true;
     } catch (error) {
       console.error("Error when attempting one-click verification", error);
       setUserVerificationState({
-        ...verificationState,
         loading: false,
+        success: false,
         error: String(error),
       });
-      datadogLogs.logger.error("Error when attempting on click verification", { error: String(error) });
+      datadogLogs.logger.error("Error when attempting on click verification", { address, error: String(error) });
+      return false;
     }
   };
 
