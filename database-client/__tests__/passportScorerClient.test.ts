@@ -148,4 +148,13 @@ describe("scorerClient", () => {
       { error }
     );
   });
+
+  it("accepts an empty Passport after removing its last stamp", async () => {
+    jest.spyOn(axios, "patch").mockResolvedValue({ data: { success: true, stamps: [] } });
+
+    await expect(passportDatabase.patchStamps([{ provider: stamps[0].provider }])).resolves.toMatchObject({
+      status: "Success",
+      passport: { stamps: [] },
+    });
+  });
 });
