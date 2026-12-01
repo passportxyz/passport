@@ -371,6 +371,25 @@ describe("PassportWalletLinking", () => {
     await waitFor(() => expect(isWalletLinkInProgress()).toBe(false));
   });
 
+  // Review on #3959: controlled, the design system answers "Try a different wallet" (error409) and
+  // "Try again" (errorGeneric) with onClose (WalletLinking.mjs), so both used to land on the list.
+  it.each([
+    ["error409", { error: "Address is already linked to another account" }],
+    ["errorGeneric", new Error("link 400 invalid domain")],
+  ])("from the %s screen, onClose goes to the wallet picker to try again", async (screen, failure) => {
+    linkMock.mockRejectedValue(failure);
+    renderLinking();
+    act(() => {
+      void lastProps.onConnect("walletconnect");
+    });
+    await waitFor(() => expect(lastProps.step).toBe(screen));
+
+    act(() => lastProps.onClose());
+
+    expect(lastProps.step).toBe("picker");
+    expect(onExit).not.toHaveBeenCalled();
+  });
+
   it("closing a sub-screen returns to the list; closing the list exits", () => {
     renderLinking();
     act(() => lastProps.onStepChange("unlinkConfirm"));

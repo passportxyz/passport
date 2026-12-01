@@ -30,7 +30,7 @@ describe("WalletPicker", () => {
   beforeEach(() => {
     connectAsyncMock.mockReset();
     mockConnectors = [
-      connector("waap", "Human Wallet", "WaaP"),
+      connector("waap", "human.tech Wallet Protocol", "WaaP"),
       connector("injected", "Injected"),
       connector("io.metamask", "MetaMask"),
       connector("coinbaseWalletSDK", "Coinbase Wallet", "coinbaseWallet"),
@@ -44,7 +44,7 @@ describe("WalletPicker", () => {
     });
     expect(screen.getByText("MetaMask")).toBeInTheDocument();
     expect(screen.getByText("Coinbase Wallet")).toBeInTheDocument();
-    expect(screen.queryByText("Human Wallet")).not.toBeInTheDocument();
+    expect(screen.queryByText("human.tech Wallet Protocol")).not.toBeInTheDocument();
     expect(screen.queryByText("Browser wallet")).not.toBeInTheDocument();
   });
 

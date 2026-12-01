@@ -1,7 +1,11 @@
 import React from "react";
 import { ScorerContext } from "../../context/scorerContext";
 
+// Dev-only: `?mock=nice|boost` previews the onboarding screens with fixture scores under
+// `next dev`. Any other build ignores it, so a shared link can't show a made-up score
+// (review on #3959).
 export const getOnboardingMock = (): "nice" | "boost" | null => {
+  if (process.env.NODE_ENV !== "development") return null;
   const hash = typeof window !== "undefined" ? window.location.hash : "";
   const qIndex = hash.indexOf("?");
   if (qIndex === -1) return null;

@@ -9,7 +9,7 @@ const connectDatastore = vi.fn();
 // window.ethereum, and the providers wagmi's connectors return.
 const ethereum = { isMetaMask: true };
 const otherWallet = {};
-const waap = { id: "waap", name: "Human Wallet", type: "waap", getProvider: async () => ({}) };
+const waap = { id: "waap", name: "human.tech Wallet Protocol", type: "waap", getProvider: async () => ({}) };
 const injected = { id: "injected", name: "Injected", type: "injected", getProvider: async () => ethereum };
 const announcedConnector = (id: string, provider: object) => ({
   id,

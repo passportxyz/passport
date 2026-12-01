@@ -23,7 +23,13 @@ vi.mock("@human.tech/waap-sdk", () => ({
 
 import { getAddress } from "viem";
 import { mainnet } from "viem/chains";
-import { ExternalWalletLoginError, isExternalWalletLogin, WaaPConfig, waapConnector } from "../../utils/waap";
+import {
+  ExternalWalletLoginError,
+  isExternalWalletLogin,
+  WAAP_CONNECTOR_NAME,
+  WaaPConfig,
+  waapConnector,
+} from "../../utils/waap";
 
 const makeConnector = () =>
   waapConnector({
@@ -38,6 +44,12 @@ describe("WaaP connector and external wallets", () => {
     provider.request.mockImplementation(async ({ method }: { method: string }) =>
       method === "eth_chainId" ? "0x1" : ["0x1234567890abcdef1234567890abcdef12345678"]
     );
+  });
+
+  // Review on #3959: the account menu shows the connector's name (CustomAccountWidget).
+  it("is named human.tech Wallet Protocol", () => {
+    expect(makeConnector().name).toBe("human.tech Wallet Protocol");
+    expect(WAAP_CONNECTOR_NAME).toBe("human.tech Wallet Protocol");
   });
 
   it("offers external wallets in the WaaP login window", () => {
@@ -78,6 +90,25 @@ describe("WaaP connector and external wallets", () => {
     provider.getLoginMethod.mockReturnValue("waap");
 
     expect(await makeConnector().isAuthorized()).toBe(true);
+  });
+
+  // The wallet iframe treats eth_requestAccounts as login-required, so with an expired session
+  // it would open the login window on every page load. The SDK restores a stored session for
+  // eth_accounts too (attemptAutoConnect), so that is all isAuthorized needs (review on #3959).
+  it("restores the session with eth_accounts, never eth_requestAccounts", async () => {
+    provider.getLoginMethod.mockReturnValue("waap");
+
+    await makeConnector().isAuthorized();
+
+    expect(provider.request).toHaveBeenCalledWith({ method: "eth_accounts" });
+    expect(provider.request).not.toHaveBeenCalledWith({ method: "eth_requestAccounts" });
+  });
+
+  it("treats an expired session as not authorized", async () => {
+    provider.getLoginMethod.mockReturnValue("waap");
+    provider.request.mockResolvedValue([]);
+
+    expect(await makeConnector().isAuthorized()).toBe(false);
   });
 
   // A connector that didn't connect must not hear a later SDK logout while another wallet is used.

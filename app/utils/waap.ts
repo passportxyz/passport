@@ -7,6 +7,8 @@ import { logoutHumanWallet } from "./humanWallet";
 // Connector id used to find the WaaP (Human Wallet) connector in wagmi's connector list.
 // Matches the id returned by the connector below (the official WaaP connector uses "waap").
 export const WAAP_CONNECTOR_ID = "waap";
+// Shown in the account menu (CustomAccountWidget) as the connected wallet's name.
+export const WAAP_CONNECTOR_NAME = "human.tech Wallet Protocol";
 
 export type LoginResponse = "waap" | "human" | "injected" | "walletconnect" | null;
 
@@ -73,7 +75,7 @@ export default function WaaPConnector(options?: InitWaaPOptions) {
 
   return createConnector<WaaPEthereumProviderInterface>((config) => ({
     id: WAAP_CONNECTOR_ID,
-    name: "Human Wallet",
+    name: WAAP_CONNECTOR_NAME,
     type: "WaaP",
     chains: config.chains,
     supportsSimulation: false,
@@ -188,14 +190,15 @@ export default function WaaPConnector(options?: InitWaaPOptions) {
       try {
         const provider = await this.getProvider();
         // Only attempt a session restore when WaaP has a previously-stored login method.
-        // eth_requestAccounts triggers the SDK's attemptAutoConnect (silent session restore);
-        // with no stored session it rejects without showing the login modal. Plain eth_accounts
-        // would return [] before the restore runs, dropping the connection on every refresh.
+        // eth_accounts is enough: the SDK runs its silent session restore (attemptAutoConnect)
+        // for eth_accounts as well as eth_requestAccounts. eth_requestAccounts must not be used
+        // here: the wallet treats it as login-required, so an expired session would open the
+        // login window on every page load (review on #3959).
         // An external wallet chosen in WaaP's window is stored as "injected"/"walletconnect"; it is
         // reconnected by wagmi's own connector, never as a WaaP account.
         const method = provider.getLoginMethod?.();
         if (method !== "waap" && method !== "human") return false;
-        const accounts = await provider.request({ method: WAAP_METHOD.eth_requestAccounts });
+        const accounts = await provider.request({ method: WAAP_METHOD.eth_accounts });
         return Array.isArray(accounts) && accounts.filter((x: string) => x && x.trim() !== "").length > 0;
       } catch (error) {
         console.warn("Error checking WaaP authorization:", error);

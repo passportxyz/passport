@@ -1,5 +1,6 @@
 import { vi, describe, it, expect, Mock } from "vitest";
-import { render, waitFor, screen, fireEvent } from "@testing-library/react";
+import { act, render, waitFor, screen, fireEvent } from "@testing-library/react";
+import { setWalletLinkInProgress } from "../../utils/walletLinkingGuard";
 import { useEffect, useState } from "react";
 import { makeTestCeramicContext } from "../../__test-fixtures__/contextTestHelpers";
 
@@ -11,6 +12,7 @@ import { CeramicContext } from "../../context/ceramicContext";
 import { WalletClient } from "viem";
 
 const mockAddress = "0xfF7edbD01e9d044486781ff52EA7a01612644";
+const LINKED_WALLET = "0x1110000000000000000000000000000000000001";
 
 // Mock SIWE
 vi.mock("siwe", () => {
@@ -58,11 +60,16 @@ vi.mock("axios", () => ({
   })),
 }));
 
+// wagmi's active address. Linking a wallet switches it for a moment (walletLinkingGuard.ts).
+let activeAddress = mockAddress;
+
+vi.mock("../../utils/humanWallet", () => ({ logoutHumanWallet: vi.fn(() => Promise.resolve()) }));
+
 // Mock wagmi hooks needed by DatastoreConnectionContextProvider
 vi.mock("wagmi", async (importOriginal) => ({
   ...(await importOriginal()),
   useAccount: () => ({
-    address: mockAddress,
+    address: activeAddress,
     isConnected: true,
     chain: { id: 1 },
   }),
@@ -123,6 +130,72 @@ describe("<DatastoreConnectionContext>", () => {
   beforeEach(() => {
     localStorage.clear();
     vi.clearAllMocks();
+    activeAddress = mockAddress;
+    setWalletLinkInProgress(false);
+  });
+
+  // Review on #3959: if restoring the WaaP connection after a link fails, the linked wallet stays
+  // wagmi's active account. Lifting the guard didn't re-run the account check, so the session
+  // stayed signed in as the WaaP address while another wallet was active.
+  describe("after a wallet link", () => {
+    const signIn = async () => {
+      const view = renderTestComponent();
+      fireEvent.click(screen.getByRole("button"));
+      await waitFor(() => expect(screen.getByTestId("db-access-token-status").textContent).toContain("connected"));
+      return view;
+    };
+
+    it("stays signed in while the link runs", async () => {
+      const { rerender } = await signIn();
+
+      act(() => setWalletLinkInProgress(true));
+      activeAddress = LINKED_WALLET;
+      rerender(
+        <DatastoreConnectionContextProvider>
+          <CeramicContext.Provider value={mockCeramicContext}>
+            <TestingComponent />
+          </CeramicContext.Provider>
+        </DatastoreConnectionContextProvider>
+      );
+
+      expect(screen.getByTestId("db-access-token-status").textContent).toContain("connected");
+    });
+
+    it("signs out when the link ends with another wallet still active", async () => {
+      const { rerender } = await signIn();
+      act(() => setWalletLinkInProgress(true));
+      activeAddress = LINKED_WALLET;
+      rerender(
+        <DatastoreConnectionContextProvider>
+          <CeramicContext.Provider value={mockCeramicContext}>
+            <TestingComponent />
+          </CeramicContext.Provider>
+        </DatastoreConnectionContextProvider>
+      );
+
+      // restoreActiveConnection failed: the guard lifts, the linked wallet is still active.
+      act(() => setWalletLinkInProgress(false));
+
+      await waitFor(() => expect(screen.getByTestId("db-access-token-status").textContent).toContain("idle"));
+    });
+
+    it("stays signed in when the link ends with the WaaP account active again", async () => {
+      const { rerender } = await signIn();
+      act(() => setWalletLinkInProgress(true));
+      activeAddress = LINKED_WALLET;
+      rerender(
+        <DatastoreConnectionContextProvider>
+          <CeramicContext.Provider value={mockCeramicContext}>
+            <TestingComponent />
+          </CeramicContext.Provider>
+        </DatastoreConnectionContextProvider>
+      );
+      activeAddress = mockAddress;
+
+      act(() => setWalletLinkInProgress(false));
+
+      expect(screen.getByTestId("db-access-token-status").textContent).toContain("connected");
+    });
   });
 
   describe("SIWE authentication", () => {

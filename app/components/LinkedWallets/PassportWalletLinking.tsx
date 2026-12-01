@@ -77,6 +77,11 @@ export const PassportWalletLinking = ({
   const [pendingWallet, setPendingWallet] = useState<LinkedWallet>();
   const linking = useRef(false);
   const backToList = () => (step === "management" ? onExit() : setStep("management"));
+  // Controlled, the design system answers the error screens' buttons with onClose ("Try a different
+  // wallet" on error409; "Try again" and "Cancel" on errorGeneric), so they can't be told apart here.
+  // The picker serves all of them: try again from there, or back out to the list. Telling Retry from
+  // Cancel needs the design system to call onStepChange instead (review on #3959).
+  const closeScreen = () => (step === "error409" || step === "errorGeneric" ? setStep("picker") : backToList());
 
   // A failed load leaves the list empty, and the design system's empty state reads "No linked
   // wallets yet". Say it failed instead, once per error.
@@ -184,7 +189,7 @@ export const PassportWalletLinking = ({
       }}
       onConnect={startLink}
       onUnlink={(wallet) => unlink(wallet.address)}
-      onClose={backToList}
+      onClose={closeScreen}
       onDone={backToList}
     />
   );

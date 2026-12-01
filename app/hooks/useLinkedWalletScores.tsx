@@ -12,12 +12,22 @@ type ScoreResponse = {
   score: string | null;
   stamps?: Record<string, { score: string; dedup: boolean; expiration_date?: string | null }> | null;
   points_data?: { total_points: number } | null;
+  // Scoring failed: `status` in the legacy format, `error` in v2 (as scorerContext reads them).
+  status?: string | null;
+  error?: string | null;
 };
 
-const oneDecimal = (value: string | number | null | undefined) => String(Number(Number(value ?? 0).toFixed(1)));
+/** Shown for a value that isn't known, as PassportWalletLinking does for a failed request. */
+const UNKNOWN = "-";
 
-// One wallet's own score, as on its own Passport.
-const toLinkedWalletScore = ({ score, stamps, points_data }: ScoreResponse): LinkedWalletScore => {
+const oneDecimal = (value: string | number) => String(Number(Number(value).toFixed(1)));
+
+// One wallet's own score, as on its own Passport. A value that isn't known shows as "-", never
+// as 0, which would read as a real, low score (review on #3959).
+const toLinkedWalletScore = ({ score, stamps, points_data, status, error }: ScoreResponse): LinkedWalletScore => {
+  if (status === "ERROR" || error || score === null || score === undefined) {
+    return { score: UNKNOWN, points: UNKNOWN, creds: UNKNOWN, stamps: [] };
+  }
   // Stamps that add to the score: a stamp counted on another wallet comes back deduplicated at 0.
   const counting = Object.entries(stamps ?? {})
     .filter(([, stamp]) => !stamp.dedup && Number(stamp.score) > 0)
@@ -28,7 +38,7 @@ const toLinkedWalletScore = ({ score, stamps, points_data }: ScoreResponse): Lin
     }));
   return {
     score: oneDecimal(score),
-    points: String(points_data?.total_points ?? 0),
+    points: points_data ? String(points_data.total_points) : UNKNOWN,
     creds: String(counting.length),
     stamps: counting,
   };

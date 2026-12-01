@@ -1,5 +1,5 @@
 import React from "react";
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
 import { renderHook } from "@testing-library/react";
 import { useOnboardingScore } from "../../../components/WalletOnboarding/mock";
 import { ScorerContext, ScorerContextState } from "../../../context/scorerContext";
@@ -16,7 +16,27 @@ const wrapperWithValue = (value: unknown) => {
 };
 
 describe("useOnboardingScore", () => {
-  afterEach(() => setHash(""));
+  // The mock overrides only work under next dev (review on #3959).
+  beforeEach(() => vi.stubEnv("NODE_ENV", "development"));
+  afterEach(() => {
+    setHash("");
+    vi.unstubAllEnvs();
+  });
+
+  it("returns the real score in a production build, even with ?mock=nice", () => {
+    vi.stubEnv("NODE_ENV", "production");
+    setHash("#/wallet-onboarding?mock=nice");
+
+    const { result } = renderHook(() => useOnboardingScore(), {
+      wrapper: wrapperWithValue({
+        rawScore: 1,
+        threshold: 99,
+        scoreState: { status: "success" },
+      }),
+    });
+
+    expect(result.current).toEqual({ rawScore: 1, threshold: 99, loading: false });
+  });
 
   it("returns the 'nice' mock override regardless of provider values", () => {
     setHash("#/wallet-onboarding?mock=nice");

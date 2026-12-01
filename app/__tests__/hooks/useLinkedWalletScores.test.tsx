@@ -74,12 +74,32 @@ describe("useLinkedWalletScores", () => {
     );
   });
 
-  it("reports a wallet with no score as zeros", async () => {
+  // Review on #3959: an unknown score showed as 0, which reads as a real, low score.
+  it("shows - for a wallet whose score isn't known yet", async () => {
     get.mockResolvedValue({ data: { score: null, stamps: null } });
 
     const { result } = render([A]);
 
-    await waitFor(() => expect(result.current[0].data).toEqual({ score: "0", points: "0", creds: "0", stamps: [] }));
+    await waitFor(() => expect(result.current[0].data).toEqual({ score: "-", points: "-", creds: "-", stamps: [] }));
+  });
+
+  it("shows - for points the response leaves out, and keeps the known score", async () => {
+    get.mockResolvedValue({ data: { score: "12.34", stamps: {} } });
+
+    const { result } = render([A]);
+
+    await waitFor(() => expect(result.current[0].data).toEqual({ score: "12.3", points: "-", creds: "0", stamps: [] }));
+  });
+
+  it.each([
+    ["status ERROR (legacy format)", { score: "0", status: "ERROR", stamps: null }],
+    ["an error message (v2 format)", { score: "0", error: "Unable to score", stamps: null }],
+  ])("shows - when scoring failed: %s", async (_label, data) => {
+    get.mockResolvedValue({ data });
+
+    const { result } = render([A]);
+
+    await waitFor(() => expect(result.current[0].data).toEqual({ score: "-", points: "-", creds: "-", stamps: [] }));
   });
 
   it("reports a failed request instead of zeros", async () => {

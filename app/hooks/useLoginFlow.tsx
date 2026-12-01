@@ -12,7 +12,13 @@ import { useMessage } from "./useMessage";
 import { useAccount, useWalletClient, useSwitchChain, useConnect, type Connector } from "wagmi";
 import { openWalletPicker } from "./useWalletPicker";
 import { BaseError, UserRejectedRequestError } from "viem";
-import { isExternalWalletLogin, isWaaPConnector, WAAP_CONNECTOR_ID, waapConnector } from "../utils/waap";
+import {
+  isExternalWalletLogin,
+  isWaaPConnector,
+  WAAP_CONNECTOR_ID,
+  WAAP_CONNECTOR_NAME,
+  waapConnector,
+} from "../utils/waap";
 import { hasSeenOnboarding } from "../utils/onboardingStatus";
 
 type LoginStep = "NOT_STARTED" | "PENDING_WALLET_CONNECTION" | "PENDING_DATABASE_CONNECTION" | "DONE";
@@ -158,7 +164,7 @@ const useLoginFlowState = (): LoginFlowState => {
             // flow below is unchanged.
             // Prefer the connector registered on the config; fall back to the connector factory
             // directly (connectAsync accepts a CreateConnectorFn and sets it up on the fly).
-            const registered = connectors.find((c) => c.id === WAAP_CONNECTOR_ID || c.name === "Human Wallet");
+            const registered = connectors.find((c) => c.id === WAAP_CONNECTOR_ID || c.name === WAAP_CONNECTOR_NAME);
             try {
               await connectAsync({ connector: registered ?? waapConnector });
             } catch (e) {
