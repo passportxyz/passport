@@ -9,6 +9,7 @@ import { useCustomDisconnect } from "../hooks/useCustomDisconnect";
 import { useAccount } from "wagmi";
 import { WalletClient } from "viem";
 import { logoutHumanWallet } from "../utils/humanWallet";
+import { useWalletLinkInProgress } from "../utils/walletLinkingGuard";
 
 const SIWE_EXPIRATION_MS = 5 * 60 * 1000; // 5 minutes
 
@@ -65,6 +66,13 @@ const isTokenValid = (token: string): boolean => {
   return expiry > new Date();
 };
 
+// Whether this address still has a valid saved Passport session, i.e. signing in again would
+// reuse the token without asking the wallet for a new signature.
+export const hasValidStoredSession = (address: string): boolean => {
+  const token = window.localStorage.getItem(`dbcache-token-${address}`);
+  return !!token && isTokenValid(token);
+};
+
 // In the app, the context hook should be used. This is only exported for testing
 export const useDatastoreConnection = () => {
   const { disconnect: disconnectWallet } = useCustomDisconnect();
@@ -76,8 +84,14 @@ export const useDatastoreConnection = () => {
   const [userAddress, setUserAddress] = useState<string | undefined>();
 
   const [checkSessionIsValid, setCheckSessionIsValid] = useState<() => boolean>(() => false);
+  // State, not a plain read, so the check below runs again when a link ends.
+  const walletLinkInProgress = useWalletLinkInProgress();
 
   useEffect(() => {
+    // Linking a wallet temporarily switches wagmi's active account; it's restored afterwards. If the
+    // restore failed, the linked wallet is still active when the link ends, and this signs out as for
+    // any other account switch (review on #3959).
+    if (walletLinkInProgress) return;
     // Clear status when wallet disconnected
     if (
       (!chain || !isConnected || (connectedAddress && web3ModalAddress !== connectedAddress)) &&
@@ -93,7 +107,7 @@ export const useDatastoreConnection = () => {
       setDbAccessToken(undefined);
       setUserAddress(undefined);
     }
-  }, [chain, dbAccessTokenStatus, isConnected, web3ModalAddress, connectedAddress]);
+  }, [chain, dbAccessTokenStatus, isConnected, web3ModalAddress, connectedAddress, walletLinkInProgress]);
 
   const getPassportDatabaseAccessToken = async (address: string, walletClient: WalletClient): Promise<string> => {
     let nonce = null;
