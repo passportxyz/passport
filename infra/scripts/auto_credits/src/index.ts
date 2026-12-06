@@ -94,8 +94,9 @@ export const requestCredits = async (
 
 // IMPORTANT: Do NOT wrap this function in try-catch. Errors must bubble up
 // so that Lambda fails and triggers the CloudWatch alarm for alerting.
+// Without a secret ARN (e.g. a Cloud Run job) the key is read from the environment.
 export const runAutoCredits = async (useEnv: boolean = false): Promise<{ statusCode: number; body: string }> => {
-  const config = await (useEnv ? loadConfigFromEnv() : loadConfigFromAWS());
+  const config = await (useEnv || !process.env.PASSPORT_VC_SECRETS_ARN ? loadConfigFromEnv() : loadConfigFromAWS());
   console.log("=====Configuration=====");
   console.log("RPC URL:", config.rpcUrl);
   console.log("=======================");

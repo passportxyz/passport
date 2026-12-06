@@ -5,6 +5,7 @@
   "main": "dist/index.js",
   "scripts": {
     "build": "esbuild src/index.ts --bundle --platform=node --target=node18 --outfile=dist/index.js --external:@aws-sdk/*",
+    "build:job": "esbuild src/job.ts --bundle --platform=node --target=node22 --outfile=dist/job.js",
     "clean": "rm -rf dist",
     "test": "jest",
     "run:local": "ts-node run.ts"
