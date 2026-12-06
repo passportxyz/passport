@@ -22,10 +22,11 @@ const processAllChains = async (
   }
 };
 
-// Local/CLI handler that takes a boolean parameter
+// Local/CLI handler that takes a boolean parameter. Without SECRETS_ARN
+// (e.g. a Cloud Run job) the secrets are read from the environment.
 export const runSweeper = async (useEnv: boolean = false): Promise<{ statusCode: number; body: string }> => {
   try {
-    const config = await (useEnv ? loadConfigFromEnv() : loadConfigFromAWS());
+    const config = await (useEnv || !process.env.SECRETS_ARN ? loadConfigFromEnv() : loadConfigFromAWS());
     console.log(
       "=====Environment=====\n",
       JSON.stringify(
