@@ -31,6 +31,17 @@ jobs:
         run: cat platforms/jest.config.ts
       - name: Run Tests
         run: yarn test
+      # The scheduled jobs under infra/scripts are not workspaces, so yarn test skips them.
+      - name: Test Verifier Sweeper
+        working-directory: infra/scripts/verifier_sweep
+        run: |
+          yarn install --frozen-lockfile
+          yarn test
+      - name: Test Auto Credits
+        working-directory: infra/scripts/auto_credits
+        run: |
+          npm ci
+          npm test
       - name: Run Linter
         run: yarn lint
       - name: Workarround for build error
