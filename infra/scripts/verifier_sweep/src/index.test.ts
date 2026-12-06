@@ -25,6 +25,7 @@ describe("runSweeper config source", () => {
   beforeEach(() => {
     process.env = { ...originalEnv, CHAIN_DEPOSIT_ADDRESSES: JSON.stringify({ "eth-sepolia": destination }) };
     delete process.env.SECRETS_ARN;
+    delete process.env.CONFIG_SOURCE;
     delete process.env.ALCHEMY_API_KEY;
     delete process.env.PRIVATE_KEY;
     mockSend.mockReset();
@@ -37,7 +38,9 @@ describe("runSweeper config source", () => {
     process.env = originalEnv;
   });
 
-  it("reads secrets from the environment when SECRETS_ARN is unset", async () => {
+  it("reads secrets from the environment when CONFIG_SOURCE is env, even with SECRETS_ARN set", async () => {
+    process.env.CONFIG_SOURCE = "env";
+    process.env.SECRETS_ARN = "arn:aws:secretsmanager:us-west-2:000000000000:secret:sweeper";
     process.env.ALCHEMY_API_KEY = "env-alchemy";
     process.env.PRIVATE_KEY = "env-key";
 
@@ -50,7 +53,7 @@ describe("runSweeper config source", () => {
     );
   });
 
-  it("reads secrets from Secrets Manager when SECRETS_ARN is set", async () => {
+  it("reads secrets from Secrets Manager by default, as the Lambda does", async () => {
     process.env.SECRETS_ARN = "arn:aws:secretsmanager:us-west-2:000000000000:secret:sweeper";
     process.env.ALCHEMY_API_KEY = "env-alchemy";
     process.env.PRIVATE_KEY = "env-key";
@@ -67,7 +70,30 @@ describe("runSweeper config source", () => {
     );
   });
 
+  it("does not fall back to the environment when SECRETS_ARN is unset", async () => {
+    process.env.ALCHEMY_API_KEY = "env-alchemy";
+    process.env.PRIVATE_KEY = "env-key";
+
+    const result = await runSweeper();
+
+    expect(result.statusCode).toBe(500);
+    expect(mockedCreateChainSweeper).not.toHaveBeenCalled();
+  });
+
+  it("rejects an unknown CONFIG_SOURCE", async () => {
+    process.env.CONFIG_SOURCE = "aws";
+    process.env.ALCHEMY_API_KEY = "env-alchemy";
+    process.env.PRIVATE_KEY = "env-key";
+
+    const result = await runSweeper();
+
+    expect(result.statusCode).toBe(500);
+    expect(mockSend).not.toHaveBeenCalled();
+    expect(mockedCreateChainSweeper).not.toHaveBeenCalled();
+  });
+
   it("fails without touching any chain when env secrets are missing", async () => {
+    process.env.CONFIG_SOURCE = "env";
     const result = await runSweeper();
 
     expect(result.statusCode).toBe(500);

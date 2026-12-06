@@ -92,11 +92,22 @@ export const requestCredits = async (
   };
 };
 
+// CONFIG_SOURCE picks where the key comes from: "secretsmanager" (the
+// default, as the Lambda has always run) or "env" (set by the container job
+// entrypoint). PASSPORT_VC_SECRETS_ARN never decides it: a job's environment
+// may carry the ARN too, and the job must not read AWS.
+export const configFromEnv = (useEnv: boolean): boolean => {
+  const source = process.env.CONFIG_SOURCE || "secretsmanager";
+  if (source !== "env" && source !== "secretsmanager") {
+    throw new AutoCreditsError(`CONFIG_SOURCE must be "env" or "secretsmanager", not "${source}"`);
+  }
+  return useEnv || source === "env";
+};
+
 // IMPORTANT: Do NOT wrap this function in try-catch. Errors must bubble up
 // so that Lambda fails and triggers the CloudWatch alarm for alerting.
-// Without a secret ARN (e.g. a Cloud Run job) the key is read from the environment.
 export const runAutoCredits = async (useEnv: boolean = false): Promise<{ statusCode: number; body: string }> => {
-  const config = await (useEnv || !process.env.PASSPORT_VC_SECRETS_ARN ? loadConfigFromEnv() : loadConfigFromAWS());
+  const config = await (configFromEnv(useEnv) ? loadConfigFromEnv() : loadConfigFromAWS());
   console.log("=====Configuration=====");
   console.log("RPC URL:", config.rpcUrl);
   console.log("=======================");
