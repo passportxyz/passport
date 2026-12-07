@@ -1,0 +1,172 @@
+name: Library - Deploy to GCP
+
+# Deploys one commit to Passport's GCP project through passportxyz/core-infra's
+# workflows, which hold the GCP credentials: build the images, deploy each
+# service stack with the new digest, then publish the static sites. Callers run
+# it only for production and only when the repository variable
+# GCP_DEPLOY_ENABLED is "true", so with the variable unset a release is AWS-only.
+#
+# Needs CORE_INFRA_DISPATCH_TOKEN: a token for core-infra only, with Actions
+# read and write (and the Metadata read that comes with it). Store it only as a
+# secret of the gcp-release environment, never as a repository secret, and
+# limit that environment's deployment branches to main, so a workflow run from
+# any other branch cannot read it. Create the environment before the first run:
+# GitHub creates a missing one on use, unprotected. Callers pass the secret by
+# name; the environment's value takes precedence over anything they pass.
+
+on:
+  workflow_call:
+    inputs:
+      refspec:
+        description: "The commit to deploy (a full or short SHA)"
+        type: string
+        required: true
+      backends:
+        description: "Build and deploy iam, embed and the scheduled jobs"
+        type: boolean
+        default: false
+      app:
+        description: "Publish the app site"
+        type: boolean
+        default: false
+      embed_popup:
+        description: "Publish the embed-popup site"
+        type: boolean
+        default: false
+    secrets:
+      CORE_INFRA_DISPATCH_TOKEN:
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  ref:
+    name: Resolve commit
+    runs-on: ubuntu-latest
+    steps:
+      # core-infra checks the commit out by ref, which needs the full SHA.
+      - id: sha
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REFSPEC: ${{ inputs.refspec }}
+        run: |
+          sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/$REFSPEC" --jq .sha)
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+    outputs:
+      sha: ${{ steps.sha.outputs.sha }}
+
+  backends:
+    name: GCP services
+    if: inputs.backends
+    needs: [ref]
+    runs-on: ubuntu-latest
+    environment: gcp-release
+    timeout-minutes: 180
+    env:
+      SHA: ${{ needs.ref.outputs.sha }}
+    steps:
+      # The helper comes from the workflow's own revision; the commit being
+      # deployed may predate it.
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+      - name: Check out the deployed commit's job images
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.ref.outputs.sha }}
+          path: src
+          sparse-checkout: infra/scripts
+          persist-credentials: false
+      - name: Build images
+        id: build
+        env:
+          GH_TOKEN: ${{ secrets.CORE_INFRA_DISPATCH_TOKEN }}
+        run: |
+          s=.github/scripts/core-infra.sh
+          services=(iam embed)
+          # A scheduled job is built once its Dockerfile is in the deployed commit.
+          jobs=()
+          [ -f src/infra/scripts/verifier_sweep/Dockerfile ] && jobs+=(sweeper)
+          [ -f src/infra/scripts/auto_credits/Dockerfile ] && jobs+=(auto-credits)
+          declare -A run
+          failed=0
+          for service in "${services[@]}" "${jobs[@]}"; do
+            run[$service]=$("$s" dispatch gcp-build-image.yml "service=$service" "ref=$SHA") || failed=1
+          done
+          # Wait for whatever was dispatched, even if a dispatch failed, so no build goes unobserved.
+          ids=()
+          for id in "${run[@]}"; do [ -n "$id" ] && ids+=("$id"); done
+          if [ "${#ids[@]}" -gt 0 ]; then "$s" wait "${ids[@]}" || failed=1; fi
+          [ "$failed" -eq 0 ]
+          # Each digest is assigned before use so a failed download stops the step.
+          for service in "${services[@]}"; do
+            digest=$("$s" image "${run[$service]}")
+            echo "$service=$digest" >> "$GITHUB_OUTPUT"
+          done
+          images='{}'
+          for job in "${jobs[@]}"; do
+            digest=$("$s" image "${run[$job]}")
+            images=$(jq -c --arg k "$job" --arg v "$digest" '. + {($k): $v}' <<<"$images")
+          done
+          echo "jobs=$images" >> "$GITHUB_OUTPUT"
+      - name: Deploy service stacks
+        env:
+          GH_TOKEN: ${{ secrets.CORE_INFRA_DISPATCH_TOKEN }}
+          IAM_IMAGE: ${{ steps.build.outputs.iam }}
+          EMBED_IMAGE: ${{ steps.build.outputs.embed }}
+          JOB_IMAGES: ${{ steps.build.outputs.jobs }}
+        run: |
+          s=.github/scripts/core-infra.sh
+          stacks=(stack=iam "image=$IAM_IMAGE" stack=embed "image=$EMBED_IMAGE")
+          # The jobs stack keeps the digests it already has for keys not named here.
+          [ "$JOB_IMAGES" != '{}' ] && stacks+=(stack=jobs "images=$JOB_IMAGES")
+          runs=()
+          failed=0
+          for ((i = 0; i < ${#stacks[@]}; i += 2)); do
+            if id=$("$s" dispatch gcp-deploy-infra.yml "${stacks[i]}" command=up "${stacks[i + 1]}"); then
+              runs+=("$id")
+            else
+              failed=1
+            fi
+          done
+          if [ "${#runs[@]}" -gt 0 ]; then "$s" wait "${runs[@]}" || failed=1; fi
+          [ "$failed" -eq 0 ]
+
+  sites:
+    name: GCP sites
+    needs: [ref, backends]
+    # Runs after the services when they are deployed, and alone when they are not asked for.
+    if: ${{ !failure() && !cancelled() && needs.ref.result == 'success' && (needs.backends.result == 'success' || needs.backends.result == 'skipped') && (inputs.app || inputs.embed_popup) }}
+    runs-on: ubuntu-latest
+    environment: gcp-release
+    timeout-minutes: 120
+    env:
+      SHA: ${{ needs.ref.outputs.sha }}
+      APP: ${{ inputs.app }}
+      EMBED_POPUP: ${{ inputs.embed_popup }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+      - name: Publish sites
+        env:
+          GH_TOKEN: ${{ secrets.CORE_INFRA_DISPATCH_TOKEN }}
+        run: |
+          s=.github/scripts/core-infra.sh
+          sites=()
+          [ "$APP" = true ] && sites+=(app)
+          [ "$EMBED_POPUP" = true ] && sites+=(embed-popup)
+          runs=()
+          failed=0
+          for site in "${sites[@]}"; do
+            if id=$("$s" dispatch gcp-deploy-site.yml "site=$site" "ref=$SHA"); then
+              runs+=("$id")
+            else
+              failed=1
+            fi
+          done
+          if [ "${#runs[@]}" -gt 0 ]; then "$s" wait "${runs[@]}" || failed=1; fi
+          [ "$failed" -eq 0 ]
