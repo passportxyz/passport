@@ -537,12 +537,19 @@ const serviceRecordXyz = new aws.route53.Record("passport-embed-record", {
 
 const cloudflareIamRecord =
   stack === "production"
-    ? new cloudflare.Record(`passport-embed-record`, {
-        name: `embed`,
-        zoneId: cloudflareZoneId,
-        type: "CNAME",
-        value: albDnsName,
-        allowOverwrite: true,
-        comment: `Points to Embed service running on AWS ECS task`,
-      })
+    ? new cloudflare.Record(
+        `passport-embed-record`,
+        {
+          name: `embed`,
+          zoneId: cloudflareZoneId,
+          type: "CNAME",
+          value: albDnsName,
+          allowOverwrite: true,
+          comment: `Points to Embed service running on AWS ECS task`,
+        },
+        // Edited by hand in Cloudflare since the move to Google Cloud. These options keep
+        // Pulumi from ever changing it or, once the resource leaves the code, deleting it.
+        // Remove it from the code only after this has been deployed to production.
+        { retainOnDelete: true, ignoreChanges: ["*"] }
+      )
     : "";
