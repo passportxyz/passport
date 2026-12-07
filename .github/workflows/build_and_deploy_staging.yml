@@ -1,7 +1,7 @@
 name: Build and Deploy API to Staging
 on:
   # A merge that touches the iam or embed services, the packages their images
-  # build from, or the infra goes to staging without waiting for approval.
+  # build from, or the infra starts a staging deploy, which waits for approval.
   # The app and embed-popup deploy on their own; production stays on the release workflow.
   push:
     branches: [main]
@@ -115,5 +115,4 @@ jobs:
       refspec: ${{ needs.ref.outputs.refspec }}
       docker_tag: ${{ needs.ref.outputs.docker_tag }}
       environment: staging
-      skip_approval: ${{ github.event_name == 'push' }}
     secrets: inherit

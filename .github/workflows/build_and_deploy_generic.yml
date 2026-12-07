@@ -15,11 +15,6 @@ on:
         description: "Environment to deploy to"
         type: string
         required: true
-      skip_approval:
-        description: "Deploy without waiting for the environment's reviewers (staging auto-deploys on merge)"
-        type: boolean
-        required: false
-        default: false
 
 permissions:
   id-token: write
@@ -156,7 +151,6 @@ jobs:
   deploy_confirm:
     name: Review Approval Pending
     needs: [docker_iam, docker_embed, deploy_preview, build_app, build_embed]
-    if: ${{ !inputs.skip_approval }}
     runs-on: ubuntu-latest
     environment: ${{ inputs.environment }}
     steps:
@@ -166,9 +160,7 @@ jobs:
 
   deploy_backends:
     name: Deploying AWS Infra
-    needs: [docker_iam, docker_embed, deploy_preview, build_app, build_embed, deploy_confirm]
-    # deploy_confirm is skipped when skip_approval is set; every other need must succeed.
-    if: ${{ !cancelled() && !failure() && (needs.deploy_confirm.result == 'success' || inputs.skip_approval) }}
+    needs: [docker_iam, docker_embed, deploy_preview, deploy_confirm]
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -216,7 +208,6 @@ jobs:
   push_app:
     name: Push App to S3
     needs: [deploy_confirm, deploy_backends]
-    if: ${{ !cancelled() && needs.deploy_backends.result == 'success' }}
     uses: ./.github/workflows/sync_to_s3_generic_push_app.yml
     secrets: inherit
     with:
@@ -226,7 +217,6 @@ jobs:
   push_embed:
     name: Push Embed to S3
     needs: [deploy_confirm, deploy_backends]
-    if: ${{ !cancelled() && needs.deploy_backends.result == 'success' }}
     uses: ./.github/workflows/sync_to_s3_generic_push_embed.yml
     secrets: inherit
     with:
