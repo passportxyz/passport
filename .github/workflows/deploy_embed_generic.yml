@@ -76,7 +76,7 @@ jobs:
     if: ${{ github.event.inputs.environment == 'production' && vars.GCP_DEPLOY_ENABLED == 'true' }}
     uses: ./.github/workflows/gcp_deploy_generic.yml
     secrets:
-      CORE_INFRA_DISPATCH_TOKEN: ${{ secrets.CORE_INFRA_DISPATCH_TOKEN }}
+      CORE_INFRA_APP_PRIVATE_KEY: ${{ secrets.CORE_INFRA_APP_PRIVATE_KEY }}
     with:
       refspec: ${{ needs.ref.outputs.refspec }}
       embed_popup: true

@@ -17,7 +17,7 @@ poll_seconds=${CORE_INFRA_POLL_SECONDS:-20}
 timeout_seconds=${CORE_INFRA_TIMEOUT_SECONDS:-5400}
 
 if [ -z "${GH_TOKEN:-}" ]; then
-  echo "::error::CORE_INFRA_DISPATCH_TOKEN is not set; GCP deploys need it (see .github/workflows/gcp_deploy_generic.yml)" >&2
+  echo "::error::GH_TOKEN is not set; GCP deploys need a core-infra token (see .github/workflows/gcp_deploy_generic.yml)" >&2
   exit 1
 fi
 
