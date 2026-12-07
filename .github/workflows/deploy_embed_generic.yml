@@ -2,8 +2,7 @@ name: Deploy Embed Generic
 run-name: Deploy Embed to  - ${{ github.event.inputs.environment || 'review' }}
 
 on:
-  push:
-    branches: [main]
+  # No push trigger: pushes targeted the retired review environment and always failed.
   workflow_dispatch:
     inputs:
       commit:

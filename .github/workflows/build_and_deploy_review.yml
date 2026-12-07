@@ -1,7 +1,6 @@
 name: Build and Deploy API to Review
 on:
-  push:
-    branches: [main]
+  # No push trigger: the review environment was retired, so every push deploy failed.
   workflow_dispatch:
     inputs:
       commit:
