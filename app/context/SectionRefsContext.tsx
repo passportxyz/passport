@@ -14,6 +14,9 @@ export const SectionRefsProvider: React.FC<{ children: React.ReactNode }> = ({ c
   return <SectionRefsContext.Provider value={{ stampsRef, partnersRef }}>{children}</SectionRefsContext.Provider>;
 };
 
+/** The section refs, or null outside the dashboard's SectionRefsProvider. */
+export const useOptionalSectionRefs = (): SectionRefs | null => useContext(SectionRefsContext);
+
 export const useSectionRefs = (): SectionRefs => {
   const context = useContext(SectionRefsContext);
   if (!context) {

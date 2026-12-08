@@ -11,6 +11,7 @@ import { DEFAULT_CUSTOMIZATION, useCustomization } from "../../hooks/useCustomiz
 
 import { renderWithContext, makeTestCeramicContext } from "../../__test-fixtures__/contextTestHelpers";
 import { CeramicContextState } from "../../context/ceramicContext";
+import { SectionRefsProvider, useSectionRefs } from "../../context/SectionRefsContext";
 
 const mockCeramicContext: CeramicContextState = makeTestCeramicContext();
 
@@ -175,7 +176,41 @@ describe("OnchainCTA", () => {
     });
   });
 
-  it("scrolls to 'add-stamps' element when 'Verify Stamps' button is clicked", async () => {
+  // #4308: the button looked for an element with id "add-stamps", which #3820 removed, so it did
+  // nothing. The Stamps heading now registers through SectionRefsContext, as the section tabs use it.
+  it("scrolls to the Add Stamps heading when 'Verify Stamps' is clicked", async () => {
+    mockedUseAllOnChainStatus.mockReturnValue({
+      allChainsUpToDate: false,
+      anyChainExpired: false,
+      isPending: false,
+      someChainUpToDate: false,
+      allAttestationProviders: [],
+      onChainAttestationProviders: [],
+    });
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+
+    const StampsHeading = () => {
+      const { stampsRef } = useSectionRefs();
+      return <span ref={stampsRef}>Add Stamps</span>;
+    };
+    renderWithContext(
+      mockCeramicContext,
+      <SectionRefsProvider>
+        <OnchainCTA setShowSidebar={mockSetShowSidebar} />
+        <StampsHeading />
+      </SectionRefsProvider>,
+      {},
+      { ...scorerContext, rawScore: 15, threshold: 20 }
+    );
+
+    await userEvent.click(screen.getByText("Verify Stamps"));
+
+    expect(scrollIntoView).toHaveBeenCalledTimes(1);
+    expect(scrollIntoView.mock.contexts[0]).toBe(screen.getByText("Add Stamps"));
+  });
+
+  it("still renders 'Verify Stamps' outside the dashboard's section refs", () => {
     mockedUseAllOnChainStatus.mockReturnValue({
       allChainsUpToDate: false,
       anyChainExpired: false,
@@ -185,9 +220,6 @@ describe("OnchainCTA", () => {
       onChainAttestationProviders: [],
     });
 
-    const mockScrollIntoView = vi.fn();
-    document.getElementById = vi.fn().mockReturnValue({ scrollIntoView: mockScrollIntoView });
-
     renderWithContext(
       mockCeramicContext,
       <OnchainCTA setShowSidebar={mockSetShowSidebar} />,
@@ -195,8 +227,6 @@ describe("OnchainCTA", () => {
       { ...scorerContext, rawScore: 15, threshold: 20 }
     );
 
-    await userEvent.click(screen.getByText("Verify Stamps"));
-    expect(document.getElementById).toHaveBeenCalledWith("add-stamps");
-    expect(mockScrollIntoView).toHaveBeenCalledWith({ behavior: "smooth" });
+    expect(screen.getByText("Verify Stamps")).toBeTruthy();
   });
 });

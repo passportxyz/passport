@@ -20,7 +20,11 @@ vi.mock("../../hooks/useBreakpoint", () => ({ useBreakpoint: () => true }));
 vi.mock("../../hooks/useCustomDisconnect", () => ({ useCustomDisconnect: () => ({ disconnect: vi.fn() }) }));
 vi.mock("../../hooks/useCustomization", () => ({ useNavigateToPage: () => vi.fn() }));
 vi.mock("../../context/datastoreConnectionContext", () => ({
-  useDatastoreConnectionContext: () => ({ disconnect: vi.fn() }),
+  useDatastoreConnectionContext: () => ({
+    disconnect: vi.fn(),
+    dbAccessTokenStatus: "connected",
+    userAddress: "0x1234567890123456789012345678901234567890",
+  }),
 }));
 vi.mock("../../hooks/useNotifications", () => ({
   useNotifications: () => ({ notifications: [] }),

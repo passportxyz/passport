@@ -11,6 +11,7 @@ import { Hyperlink } from "@gitcoin/passport-platforms";
 import { OnchainSidebar } from "./OnchainSidebar";
 import { LoadingBar } from "./LoadingBar";
 import { OnChainStatus } from "../utils/onChainStatus";
+import { useOptionalSectionRefs } from "../context/SectionRefsContext";
 
 const PanelDiv = ({ className, children }: { className: string; children: React.ReactNode }) => {
   return (
@@ -119,6 +120,7 @@ export const OnchainCTA: React.FC<OnchainCTAProps> = ({ setShowSidebar }) => {
   const { rawScore, threshold } = React.useContext(ScorerContext);
   const { someChainUpToDate, onChainAttestationProviders } = useAllOnChainStatus();
   const customization = useCustomization();
+  const sectionRefs = useOptionalSectionRefs();
 
   const aboveThreshold = rawScore >= threshold;
   const customText = customization?.scorerPanel?.text;
@@ -230,12 +232,9 @@ export const OnchainCTA: React.FC<OnchainCTAProps> = ({ setShowSidebar }) => {
         "https://support.passport.xyz/passport-knowledge-base/stamps/scoring-20-for-humans",
         renderButton(
           "Verify Stamps",
-          () => {
-            const addStamps = document.getElementById("add-stamps");
-            if (addStamps) {
-              addStamps.scrollIntoView({ behavior: "smooth" });
-            }
-          },
+          // The Add Stamps heading registers through SectionRefsContext, as the section tabs use it.
+          // It lost its id="add-stamps" in #3820, which left this button doing nothing (#4308).
+          () => sectionRefs?.stampsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }),
           <IconArrowDown />
         )
       )}

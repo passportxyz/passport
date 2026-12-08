@@ -127,9 +127,12 @@ class BaseAttestationProvider implements AttestationProvider {
     // the on-chain providers and on-chain score
     if (scoreState.status === "loading") return OnChainStatus.LOADING;
 
-    if (onChainProviders.length === 0) return OnChainStatus.NOT_MOVED;
-
+    // A record with an expiration date was minted, whatever stamps it lists. Check that first, as
+    // the notifications do: otherwise an expired record listing no stamps read as never minted, and
+    // Go Onchain offered Mint while the notifications said it had expired (#4296).
     if (expirationDate && new Date() > expirationDate) return OnChainStatus.MOVED_EXPIRED;
+
+    if (onChainProviders.length === 0) return OnChainStatus.NOT_MOVED;
 
     if (rawScore !== onChainScore) return OnChainStatus.MOVED_OUT_OF_DATE;
 

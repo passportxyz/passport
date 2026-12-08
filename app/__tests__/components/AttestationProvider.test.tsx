@@ -138,4 +138,20 @@ describe.each([easAttestationProvider, veraxAttestationProvider])("AttestationPr
       )
     ).toBe(OnChainStatus.NOT_MOVED);
   });
+
+  // #4296: the notifications said the onchain Passport had expired (they read the expiration date
+  // alone), while Go Onchain offered Mint because the record listed no stamps. A record with an
+  // expiration date was minted; once that date passes it's expired, and the action is Update.
+  it("should return MOVED_EXPIRED for an expired record that lists no stamps", () => {
+    expect(
+      attestationProvider.checkOnChainStatus(
+        mockAllProvidersState,
+        [],
+        onChainScore,
+        { status: "success" },
+        onChainScore,
+        new Date(Date.now() - 24 * 60 * 60 * 1000)
+      )
+    ).toBe(OnChainStatus.MOVED_EXPIRED);
+  });
 });

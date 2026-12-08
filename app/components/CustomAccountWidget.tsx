@@ -21,7 +21,7 @@ export const CustomAccountWidget = () => {
   const { address, isConnected, connector } = useAccount();
   const chainId = useChainId();
   const { disconnect } = useCustomDisconnect();
-  const { disconnect: disconnectDatastore } = useDatastoreConnectionContext();
+  const { disconnect: disconnectDatastore, dbAccessTokenStatus, userAddress } = useDatastoreConnectionContext();
   // Shared with Home's Connect wallet (LoginFlowProvider), so both show the same loading state.
   const { signIn, isBusy, isLoggingIn, cancelLogin } = useLoginFlow();
   const navigateToPage = useNavigateToPage();
@@ -123,8 +123,13 @@ export const CustomAccountWidget = () => {
     );
   }
 
-  // Handle disconnected state — connect through WaaP (Human Wallet)
-  if (!isConnected || !address) {
+  // Handle disconnected state — connect through WaaP (Human Wallet). A connected wallet without a
+  // Passport session for it isn't signed in either: on page load wagmi restores the wallet before
+  // any session exists, and the header must not show it as signed in while the page says
+  // "Connect wallet" (#4293). Signing in from here then only asks for the signature.
+  const hasSession =
+    dbAccessTokenStatus === "connected" && !!address && userAddress?.toLowerCase() === address.toLowerCase();
+  if (!isConnected || !address || !hasSession) {
     return (
       <button
         onClick={() => signIn({ useWaap: true })}
