@@ -85,7 +85,7 @@ export const PassportWalletLinking = ({
   accountIdentifier: string;
   onExit: () => void;
 }) => {
-  const { addresses, parked, error: loadError, connectorUid, link, unlink, restore } = useLinkedWallets();
+  const { addresses, parked, error: loadError, isLoading, connectorUid, link, unlink, restore } = useLinkedWallets();
   // Active wallets first, then those parked after an unlink (restorable until their cooldown ends).
   const shownAddresses = [...addresses, ...parked.map((w) => w.address)];
   const scores = useLinkedWalletScores(shownAddresses);
@@ -135,6 +135,17 @@ export const PassportWalletLinking = ({
     failure({ title: "Couldn't load your linked wallets", message: "Refresh the page to try again." });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loadError]);
+
+  // The design system's wallet details screen offers Unlink even for a wallet in its cooldown, and a
+  // second unlink would report "Cooldown started" again (#4292). Never send it to WaaP: throwing
+  // shows the details screen's unlink error. Restore is the action for these wallets.
+  const unlinkWallet = async (wallet: LinkedWallet) => {
+    const inCooldown = parked.some((p) => p.address.toLowerCase() === wallet.address.toLowerCase());
+    if (inCooldown) {
+      throw new Error("This wallet is already being unlinked. Use Restore to keep it linked.");
+    }
+    await unlink(wallet.address);
+  };
 
   // Restore a wallet parked by an unlink. WaaP refuses it when that would go over the active-wallet
   // limit (422, as for a sixth link) or when there's nothing left to restore.
@@ -207,6 +218,12 @@ export const PassportWalletLinking = ({
     }
   };
 
+  // Until WaaP's list arrives, the design system would show its empty state, "No linked wallets yet",
+  // and a user could link the same wallets again (#4304). It has no loading state, so wait here.
+  if (isLoading && step === "management") {
+    return <PassportLoadingVisual motionSrc={PASSPORT_LOADING_MOTION} label="Loading your linked wallets" />;
+  }
+
   return (
     <WalletLinking
       {...passportWalletArtwork}
@@ -247,7 +264,7 @@ export const PassportWalletLinking = ({
         setStep(next);
       }}
       onConnect={startLink}
-      onUnlink={(wallet) => unlink(wallet.address)}
+      onUnlink={unlinkWallet}
       onClose={closeScreen}
       onDone={backToList}
     />

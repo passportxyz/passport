@@ -76,6 +76,8 @@ export default function WaaPConnector(options?: InitWaaPOptions) {
   return createConnector<WaaPEthereumProviderInterface>((config) => ({
     id: WAAP_CONNECTOR_ID,
     name: WAAP_CONNECTOR_NAME,
+    // Shown in the header and account menu (CustomAccountWidget); without it they draw a grey square.
+    icon: "/assets/humanTechIcon.svg",
     type: "WaaP",
     chains: config.chains,
     supportsSimulation: false,

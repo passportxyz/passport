@@ -117,7 +117,7 @@ export const useDatastoreConnection = () => {
     } catch (error) {
       const msg = `Failed to get nonce from server for user with address: ${address}. Error: ${error}`;
       datadogRum.addError(msg);
-      throw new Error(msg);
+      throw new Error(msg, { cause: error });
     }
 
     try {
@@ -165,7 +165,8 @@ export const useDatastoreConnection = () => {
     } catch (error) {
       const msg = `Failed to authenticate user with address: ${address}. Error: ${error}`;
       datadogRum.addError(msg);
-      throw new Error(msg);
+      // Keep the wallet's error, so sign-in can tell a rejected signature from a failure (#4305).
+      throw new Error(msg, { cause: error });
     }
   };
 

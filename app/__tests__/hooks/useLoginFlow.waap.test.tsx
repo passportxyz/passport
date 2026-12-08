@@ -1,6 +1,7 @@
 import React from "react";
 import { vi, describe, it, expect, beforeEach } from "vitest";
 import { act, renderHook } from "@testing-library/react";
+import { UserRejectedRequestError } from "viem";
 
 const connectAsync = vi.fn();
 const failure = vi.fn();
@@ -266,6 +267,53 @@ describe("LoginFlowProvider", () => {
       await result.current.signIn({ useWaap: true });
     });
     expect(connectDatastore).toHaveBeenCalledTimes(2);
+  });
+});
+
+// #4305: toasts showed raw library text ("…Version: viem@2.31.7"), and the same one twice.
+describe("useLoginFlow: sign-in error messages", () => {
+  const signInConnected = async () => {
+    account = { isConnected: true, address: "0xabc", chainId: 1, chain: { id: 1 }, connector: { id: "waap" } };
+    const { result } = renderLoginFlow();
+    await act(async () => {
+      await result.current.signIn();
+    });
+  };
+
+  it("says the sign-in was cancelled when the wallet rejects the signature", async () => {
+    const rejected = new UserRejectedRequestError(new Error("User rejected the request."));
+    connectDatastore.mockRejectedValue(
+      new Error("Failed to authenticate user with address: 0xabc. Error: UserRejectedRequestError", {
+        cause: rejected,
+      })
+    );
+
+    await signInConnected();
+
+    expect(failure).toHaveBeenCalledTimes(1);
+    expect(failure.mock.calls[0][0]).toEqual(
+      expect.objectContaining({ message: "Sign-in cancelled in your wallet.", id: expect.any(String) })
+    );
+  });
+
+  it("shows a plain message, never the library's text, for any other failure", async () => {
+    connectDatastore.mockRejectedValue(
+      new Error("Failed to authenticate user with address: 0xabc. Error: Details: boom. Version: viem@2.31.7")
+    );
+
+    await signInConnected();
+
+    const shown = failure.mock.calls[0][0];
+    expect(shown.message).toBe("We couldn't sign you in. Please try again.");
+    expect(JSON.stringify(shown)).not.toMatch(/viem|0xabc|Version/);
+  });
+
+  it("keeps the app's own explanations", async () => {
+    connectAsync.mockRejectedValueOnce(new ExternalWalletLoginError("walletconnect"));
+
+    await signInWithWaap();
+
+    expect(failure.mock.calls[0][0].message).toMatch(/WalletConnect sign-in isn't available yet/);
   });
 });
 

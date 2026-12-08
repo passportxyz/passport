@@ -11,6 +11,8 @@ type Message = {
   message: React.ReactNode;
   duration?: number;
   testId?: string;
+  /** Skip this message while one with the same id is still showing, so it never stacks. */
+  id?: string;
 };
 
 export const useMessage = () => {
@@ -18,8 +20,10 @@ export const useMessage = () => {
   const isMd = useBreakpoint("md");
 
   const showMessage = useCallback(
-    ({ title, message, icon, testId, duration = 9000 }: Message & { icon: string }) => {
+    ({ title, message, icon, testId, id, duration = 9000 }: Message & { icon: string }) => {
+      if (id && toast.isActive(id)) return;
       toast({
+        id,
         position: isMd ? "bottom" : "top",
         duration,
         isClosable: true,

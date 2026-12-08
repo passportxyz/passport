@@ -13,6 +13,7 @@ const failureToastMock = vi.fn();
 let mockAddresses: string[] = [];
 let mockParked: { address: string; unlinkAt: string }[] = [];
 let mockLoadError: unknown = null;
+let mockIsLoading = false;
 const restoreMock = vi.fn();
 let lastProps: any;
 
@@ -21,6 +22,7 @@ vi.mock("../../../hooks/useLinkedWallets", () => ({
     addresses: mockAddresses,
     parked: mockParked,
     error: mockLoadError,
+    isLoading: mockIsLoading,
     connectorUid: "waap-uid",
     link: linkMock,
     unlink: unlinkMock,
@@ -51,7 +53,7 @@ vi.mock("../../../utils/waapLinking", async (importOriginal) => ({
   holdActiveConnection: (uid: string) => holdActiveConnectionMock(uid),
 }));
 vi.mock("@human.tech/ui/passport", () => ({
-  PassportLoadingVisual: () => null,
+  PassportLoadingVisual: ({ label }: { label: string }) => <div data-testid="loading">{label}</div>,
   passportWalletArtwork: {},
   WalletLinking: (props: any) => {
     lastProps = props;
@@ -86,6 +88,7 @@ describe("PassportWalletLinking", () => {
     mockAddresses = [LINKED];
     mockParked = [];
     mockLoadError = null;
+    mockIsLoading = false;
     restoreMock.mockReset();
     mockScores = [];
     lastProps = undefined;
@@ -222,6 +225,35 @@ describe("PassportWalletLinking", () => {
     renderLinking();
     await lastProps.onUnlink(lastProps.wallets[0]);
     expect(unlinkMock).toHaveBeenCalledWith(LINKED);
+  });
+
+  // #4292: the wallet details screen still offers Unlink for a wallet in its cooldown, and a second
+  // unlink showed "Cooldown started" again. It must never reach WaaP.
+  it("refuses to unlink a wallet that is already in its cooldown, without asking WaaP", async () => {
+    mockAddresses = [];
+    mockParked = [{ address: NEW_WALLET, unlinkAt: "2027-01-03T00:00:00.000Z" }];
+    renderLinking();
+
+    await expect(lastProps.onUnlink(lastProps.wallets[0])).rejects.toThrow(/already being unlinked/);
+    expect(unlinkMock).not.toHaveBeenCalled();
+  });
+
+  // #4304: an unloaded list rendered the design system's empty state, "No linked wallets yet".
+  it("shows a loader, not the empty list, while the linked wallets load", () => {
+    mockAddresses = [];
+    mockIsLoading = true;
+    const { getByTestId } = renderLinking();
+
+    expect(getByTestId("loading").textContent).toMatch(/linked wallets/i);
+    expect(lastProps).toBeUndefined();
+  });
+
+  it("shows the list once it has loaded", () => {
+    mockIsLoading = false;
+    const { queryByTestId } = renderLinking();
+
+    expect(queryByTestId("loading")).toBeNull();
+    expect(lastProps.step).toBe("management");
   });
 
   it("links the connected wallet: connecting, then sign, then success", async () => {

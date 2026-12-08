@@ -33,8 +33,24 @@ export type LoginFlowState = {
   signIn: (options?: SignInOptions) => void;
 };
 
-const isUserRejection = (e: unknown) =>
-  e instanceof BaseError && !!e.walk((err) => err instanceof UserRejectedRequestError);
+/** An error whose message is written for the user. Any other error is shown as a plain message. */
+class SignInError extends Error {
+  override name = "SignInError";
+}
+
+// The wallet's rejection can arrive wrapped, e.g. by the datastore's authentication error (`cause`).
+const isUserRejection = (e: unknown): boolean => {
+  let err: unknown = e;
+  for (let depth = 0; err && depth < 10; depth++) {
+    if (err instanceof UserRejectedRequestError) return true;
+    if (err instanceof BaseError && err.walk((inner) => inner instanceof UserRejectedRequestError)) return true;
+    if ((err as { code?: unknown }).code === 4001) return true;
+    err = (err as { cause?: unknown }).cause;
+  }
+  return false;
+};
+
+const SIGN_IN_FAILED = "We couldn't sign you in. Please try again.";
 
 // WaaP's login window offers window.ethereum ("MetaMask" or "Browser Wallet"). Connect it through
 // the wallet's own EIP-6963 connector when one is announced: that connector connects itself as soon
@@ -90,11 +106,20 @@ const useLoginFlowState = (): LoginFlowState => {
     isConnectingToDatabaseRef.current = false;
   }, []);
 
+  // A short message the user can act on, never a library's text (#4305). The raw error is logged by
+  // the caller. The id stops the same message stacking when two attempts fail the same way.
   const showConnectionError = useCallback(
     (e: unknown) => {
+      const cancelled = isUserRejection(e);
+      const message = cancelled
+        ? "Sign-in cancelled in your wallet."
+        : e instanceof SignInError
+          ? e.message
+          : SIGN_IN_FAILED;
       failure({
-        title: "Connection Error",
-        message: e instanceof Error ? e.message : String(e),
+        title: cancelled ? "Sign-in cancelled" : "Connection Error",
+        message,
+        id: `connection-error:${message}`,
       });
     },
     [failure]
@@ -127,6 +152,10 @@ const useLoginFlowState = (): LoginFlowState => {
   useEffect(() => {
     (async () => {
       if (
+        // `enabled` too: after a failed attempt resetLogin clears the ref at once, while loginStep
+        // still reads PENDING until the next render. A render in between would try again and show
+        // the error twice (#4305).
+        enabled &&
         !isConnectingToDatabaseRef.current &&
         loginStep === "PENDING_DATABASE_CONNECTION" &&
         address &&
@@ -147,7 +176,7 @@ const useLoginFlowState = (): LoginFlowState => {
               await switchChainAsync({ chainId: 1 });
             } catch (switchError) {
               if (onUnsupportedChain) {
-                throw new Error(
+                throw new SignInError(
                   "Your wallet is on a network Passport doesn't support. Switch it to Ethereum and sign in again."
                 );
               }
@@ -165,6 +194,7 @@ const useLoginFlowState = (): LoginFlowState => {
       }
     })();
   }, [
+    enabled,
     loginStep,
     address,
     walletClient,
@@ -197,10 +227,12 @@ const useLoginFlowState = (): LoginFlowState => {
             } catch (e) {
               if (!isExternalWalletLogin(e)) throw e;
               if (e.loginMethod === "walletconnect") {
-                throw new Error("WalletConnect sign-in isn't available yet. Use a browser wallet such as MetaMask.");
+                throw new SignInError(
+                  "WalletConnect sign-in isn't available yet. Use a browser wallet such as MetaMask."
+                );
               }
               const browserWallet = await findBrowserWalletConnector(connectors);
-              if (!browserWallet) throw new Error("No browser wallet found.");
+              if (!browserWallet) throw new SignInError("No browser wallet found.");
               await connectAsync({ connector: browserWallet });
             }
           } else {

@@ -68,7 +68,7 @@ vi.mock("@human.tech/ui/passport", () => ({
 vi.mock("../../../utils/waap", () => ({ isWaaPConnector: (c?: { id: string }) => c?.id === "waap" }));
 
 import { OnboardingFlow } from "../../../components/WalletOnboarding/OnboardingFlow";
-import { hasSeenOnboarding } from "../../../utils/onboardingStatus";
+import { hasSeenOnboarding, markOnboardingSeen } from "../../../utils/onboardingStatus";
 
 describe("OnboardingFlow", () => {
   beforeEach(() => {
@@ -94,7 +94,23 @@ describe("OnboardingFlow", () => {
       fireEvent.click(screen.getByText("onboarding-continue"));
     }
     fireEvent.click(screen.getByText(/^score-/));
-    expect(navigateToPageMock).toHaveBeenCalledWith("dashboard");
+    expect(navigateToPageMock).toHaveBeenCalledWith("dashboard", { replace: true });
+  });
+
+  // #4306: browser Back from the dashboard reopened onboarding at card 1, every time.
+  it("sends an account that has finished onboarding straight to the dashboard, replacing this page", () => {
+    markOnboardingSeen("0xabc");
+    render(<OnboardingFlow />);
+
+    expect(navigateToPageMock).toHaveBeenCalledWith("dashboard", { replace: true });
+  });
+
+  it("stays on the score once the account reaches it", () => {
+    render(<OnboardingFlow />);
+    fireEvent.click(screen.getByText("onboarding-skip"));
+
+    expect(hasSeenOnboarding("0xabc")).toBe(true);
+    expect(navigateToPageMock).not.toHaveBeenCalledWith("dashboard", expect.anything());
   });
 
   it("skip jumps from the cards straight to the score", () => {

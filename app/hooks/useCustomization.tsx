@@ -86,9 +86,12 @@ export const useNavigateToPage = () => {
   // Need to inspect URL directly or this won't work on page refresh
   const key = useCustomizationKeyFromUrl();
 
-  const navigateToPage = (page: Page) => {
+  // `replace` swaps the current page in history, so browser Back skips it (e.g. finished onboarding).
+  const navigateToPage = (page: Page, options?: { replace?: boolean }) => {
     const path = page === "home" ? "" : page;
-    navigate((!key || key === DEFAULT_CUSTOMIZATION_KEY ? "/" : `/${key}/`) + path);
+    const to = (!key || key === DEFAULT_CUSTOMIZATION_KEY ? "/" : `/${key}/`) + path;
+    if (options?.replace) navigate(to, { replace: true });
+    else navigate(to);
   };
 
   return navigateToPage;

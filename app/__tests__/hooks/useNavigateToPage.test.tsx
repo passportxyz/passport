@@ -1,7 +1,7 @@
 import React from "react";
 import { describe, it, expect } from "vitest";
 import { act, renderHook } from "@testing-library/react";
-import { MemoryRouter, useLocation } from "react-router-dom";
+import { MemoryRouter, useLocation, useNavigate } from "react-router-dom";
 
 import { useNavigateToPage } from "../../hooks/useCustomization";
 
@@ -38,6 +38,25 @@ describe("useNavigateToPage outside the routes", () => {
       expect(result.current.location.pathname).toBe("/dashboard");
     }
   );
+
+  // #4306: leaving onboarding replaces it in history, so browser Back doesn't reopen it.
+  it("can replace the current page in history", () => {
+    const wrapper = ({ children }: { children: React.ReactNode }) => (
+      <MemoryRouter initialEntries={["/", "/wallet-onboarding"]} initialIndex={1}>
+        {children}
+      </MemoryRouter>
+    );
+    const { result } = renderHook(
+      () => ({ navigateToPage: useNavigateToPage(), navigate: useNavigate(), location: useLocation() }),
+      { wrapper }
+    );
+
+    act(() => result.current.navigateToPage("dashboard", { replace: true }));
+    expect(result.current.location.pathname).toBe("/dashboard");
+
+    act(() => result.current.navigate(-1));
+    expect(result.current.location.pathname).toBe("/");
+  });
 
   it("goes home with the partner key", () => {
     const { result } = renderOutsideRoutes("/lido_csm/dashboard");

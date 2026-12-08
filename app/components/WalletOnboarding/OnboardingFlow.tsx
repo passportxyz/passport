@@ -6,7 +6,7 @@ import { DEFAULT_CUSTOMIZATION_KEY, useCustomization, useNavigateToPage } from "
 import { useDatastoreConnectionContext } from "../../context/datastoreConnectionContext";
 import { ScorerContext } from "../../context/scorerContext";
 import { getOnboardingMock, useOnboardingScore } from "./mock";
-import { markOnboardingSeen } from "../../utils/onboardingStatus";
+import { hasSeenOnboarding, markOnboardingSeen } from "../../utils/onboardingStatus";
 import { isWaaPConnector } from "../../utils/waap";
 
 type Step = "intro" | "score";
@@ -57,7 +57,18 @@ export const OnboardingFlow: React.FC = () => {
     markOnboardingSeen(address);
   }, [step, address, preview]);
 
-  const toDashboard = () => navigateToPage("dashboard");
+  // Onboarding is left for good, so it's replaced in history: browser Back from the dashboard must not
+  // reopen it at card 1 (#4306).
+  const toDashboard = () => navigateToPage("dashboard", { replace: true });
+
+  // An account that has finished onboarding only lands on its first card through history or a typed
+  // URL. Send it on to the dashboard. Once the score step is reached the account counts as having
+  // seen onboarding, so this only ever applies to the cards.
+  useEffect(() => {
+    if (preview || step !== "intro" || !address) return;
+    if (hasSeenOnboarding(address)) toDashboard();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [address, step, preview]);
   // Linked wallets belong to a Human Wallet account; other sign-ins can't open that page.
   const canLinkWallets = isWaaPConnector(connector);
 

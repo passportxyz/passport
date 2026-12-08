@@ -52,6 +52,11 @@ describe("WaaP connector and external wallets", () => {
     expect(WAAP_CONNECTOR_NAME).toBe("human.tech Wallet Protocol");
   });
 
+  // #4301: without an icon the header and account menu drew a grey square.
+  it("has the human.tech icon for the header and account menu", () => {
+    expect(makeConnector().icon).toBe("/assets/humanTechIcon.svg");
+  });
+
   it("offers external wallets in the WaaP login window", () => {
     expect(WaaPConfig.config?.authenticationMethods).toContain("wallet");
   });
