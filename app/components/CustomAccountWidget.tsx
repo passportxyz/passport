@@ -47,10 +47,12 @@ export const CustomAccountWidget = () => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") setMenuOpen(false);
     };
-    document.addEventListener("mousedown", onClick);
+    // Capture phase: Headless UI's popover buttons (the notifications bell) stop the event, so a
+    // bubbling listener never hears that click and the menu stayed open over the panel (#4298).
+    document.addEventListener("mousedown", onClick, true);
     document.addEventListener("keydown", onKey);
     return () => {
-      document.removeEventListener("mousedown", onClick);
+      document.removeEventListener("mousedown", onClick, true);
       document.removeEventListener("keydown", onKey);
     };
   }, [menuOpen]);
