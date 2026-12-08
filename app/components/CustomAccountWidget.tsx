@@ -23,7 +23,7 @@ export const CustomAccountWidget = () => {
   const { disconnect } = useCustomDisconnect();
   const { disconnect: disconnectDatastore } = useDatastoreConnectionContext();
   // Shared with Home's Connect wallet (LoginFlowProvider), so both show the same loading state.
-  const { signIn, isBusy } = useLoginFlow();
+  const { signIn, isBusy, isLoggingIn, cancelLogin } = useLoginFlow();
   const navigateToPage = useNavigateToPage();
 
   const { data: ensName } = useEnsName({
@@ -98,13 +98,26 @@ export const CustomAccountWidget = () => {
   // Handle loading states
   if (isBusy) {
     return (
-      <button
-        disabled
-        className="flex items-center gap-2.5 px-4 py-2 bg-white rounded-lg shadow-sm border-1 border-gray-200 opacity-75"
-      >
-        <Spinner className="text-gray-500" />
-        <span className="text-sm font-medium text-gray-500">Connecting...</span>
-      </button>
+      <div className="flex items-center gap-2">
+        <button
+          disabled
+          className="flex items-center gap-2.5 px-4 py-2 bg-white rounded-lg shadow-sm border-1 border-gray-200 opacity-75"
+        >
+          <Spinner className="text-gray-500" />
+          <span className="text-sm font-medium text-gray-500">Connecting...</span>
+        </button>
+        {/* A wallet window or signature request closed with ✕ never answers; let the user back out (#4294). */}
+        {isLoggingIn && (
+          <button
+            type="button"
+            aria-label="Cancel sign-in"
+            onClick={cancelLogin}
+            className="text-sm font-medium text-gray-500 underline hover:text-gray-700"
+          >
+            Cancel
+          </button>
+        )}
+      </div>
     );
   }
 

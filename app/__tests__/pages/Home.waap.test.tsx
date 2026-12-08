@@ -9,7 +9,8 @@ import { makeTestCeramicContext, renderWithContext } from "../../__test-fixtures
 // Home reads the shared login flow (LoginFlowProvider); its own behaviour is tested in
 // __tests__/hooks/useLoginFlow.waap.test.tsx.
 const signIn = vi.fn();
-let loginFlow = { signIn, isBusy: false, isLoggingIn: false, loginStep: "NOT_STARTED" };
+const cancelLogin = vi.fn();
+let loginFlow = { signIn, cancelLogin, isBusy: false, isLoggingIn: false, loginStep: "NOT_STARTED" };
 
 vi.mock("../../hooks/useLoginFlow", () => ({
   useLoginFlow: () => loginFlow,
@@ -52,7 +53,8 @@ const sessionToken = (expiresInSeconds: number) =>
 describe("Home sign-in options", () => {
   beforeEach(() => {
     signIn.mockClear();
-    loginFlow = { signIn, isBusy: false, isLoggingIn: false, loginStep: "NOT_STARTED" };
+    cancelLogin.mockClear();
+    loginFlow = { signIn, cancelLogin, isBusy: false, isLoggingIn: false, loginStep: "NOT_STARTED" };
     mockAccount = { isConnected: false };
     localStorage.clear();
   });
@@ -120,5 +122,23 @@ describe("Home sign-in options", () => {
 
     expect(button().disabled).toBe(false);
     expect(button().querySelector('[data-testid="spinner"]')).toBeNull();
+  });
+
+  // #4294: a sign-in whose wallet never answers left "Logging in…" until a reload.
+  it("offers Cancel while a sign-in runs", async () => {
+    loginFlow = { ...loginFlow, isBusy: true, isLoggingIn: true, loginStep: "PENDING_DATABASE_CONNECTION" };
+    renderHome();
+
+    await userEvent.click(screen.getByRole("button", { name: "Cancel sign-in" }));
+
+    expect(cancelLogin).toHaveBeenCalledTimes(1);
+  });
+
+  // Busy only because wagmi is reconnecting on its own: there is no sign-in to cancel.
+  it("offers no Cancel when no sign-in runs", () => {
+    loginFlow = { ...loginFlow, isBusy: true, isLoggingIn: false };
+    renderHome();
+
+    expect(screen.queryByRole("button", { name: "Cancel sign-in" })).toBeNull();
   });
 });

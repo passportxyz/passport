@@ -31,7 +31,13 @@ export type LoginFlowState = {
   /** A login is running (from any button), or the wallet is connecting or reconnecting on its own. */
   isBusy: boolean;
   signIn: (options?: SignInOptions) => void;
+  /** End the running sign-in. Whatever its wallet answers afterwards is ignored. */
+  cancelLogin: () => void;
 };
+
+// The sign-in message's own lifetime (SIWE_EXPIRATION_MS in datastoreConnectionContext): a signature
+// after it is refused anyway, so stop waiting then. A wallet's panel closed with ✕ never answers.
+export const SIGN_IN_SIGNATURE_TIMEOUT_MS = 5 * 60 * 1000;
 
 /** An error whose message is written for the user. Any other error is shown as a plain message. */
 class SignInError extends Error {
@@ -106,6 +112,15 @@ const useLoginFlowState = (): LoginFlowState => {
     isConnectingToDatabaseRef.current = false;
   }, []);
 
+  // Each sign-in gets an id. A cancelled or timed-out one may still answer later (the WaaP window and
+  // a wallet's signature request can't be withdrawn); its outcome must not reset or toast over the
+  // next attempt (#4294).
+  const attempt = useRef(0);
+  const cancelLogin = useCallback(() => {
+    attempt.current++;
+    resetLogin();
+  }, [resetLogin]);
+
   // A short message the user can act on, never a library's text (#4305). The raw error is logged by
   // the caller. The id stops the same message stacking when two attempts fail the same way.
   const showConnectionError = useCallback(
@@ -162,6 +177,7 @@ const useLoginFlowState = (): LoginFlowState => {
         walletClient
       ) {
         isConnectingToDatabaseRef.current = true;
+        const id = attempt.current;
         try {
           // Ensure wallet is on mainnet before signing SIWE message
           // This fixes an issue where AppKit caches the last chain selection,
@@ -186,8 +202,10 @@ const useLoginFlowState = (): LoginFlowState => {
           }
           await connectDatastore(address, walletClient);
         } catch (e) {
-          resetLogin();
           console.error("Error connecting to database", e);
+          // Cancelled or timed out meanwhile: already reset, and the user was told.
+          if (attempt.current !== id) return;
+          resetLogin();
           datadogRum.addError(e);
           showConnectionError(e);
         }
@@ -206,11 +224,27 @@ const useLoginFlowState = (): LoginFlowState => {
     switchChainAsync,
   ]);
 
+  // A sign-in signature left unanswered ends with the message's lifetime. The WaaP window step has
+  // no limit: signing in by email can take minutes while the user fetches a code; Cancel ends it.
+  useEffect(() => {
+    if (!enabled || loginStep !== "PENDING_DATABASE_CONNECTION") return;
+    const timer = setTimeout(() => {
+      cancelLogin();
+      failure({
+        title: "Sign-in timed out",
+        message: "Your wallet didn't answer the sign-in request. Please try again.",
+        id: "connection-error:timeout",
+      });
+    }, SIGN_IN_SIGNATURE_TIMEOUT_MS);
+    return () => clearTimeout(timer);
+  }, [enabled, loginStep, cancelLogin, failure]);
+
   const isLoggingIn = loginStep !== "DONE" && loginStep !== "NOT_STARTED";
   const isBusy = isLoggingIn || !!isConnecting || !!isReconnecting;
 
   const signIn = useCallback(
     async (options?: SignInOptions) => {
+      const id = ++attempt.current;
       try {
         initiateLogin();
         if (!isConnected) {
@@ -238,11 +272,13 @@ const useLoginFlowState = (): LoginFlowState => {
           } else {
             // External wallets: the picker resolves false if the user closes it without connecting.
             const connected = await openWalletPicker();
-            if (!connected) resetLogin();
+            if (!connected && attempt.current === id) resetLogin();
           }
         }
       } catch (e) {
         console.error("Error connecting wallet", e);
+        // Cancelled meanwhile: already reset, and a newer sign-in may be running.
+        if (attempt.current !== id) return;
         // Closing the wallet's login window is a cancel, not a failure: no error toast.
         if (!isUserRejection(e)) showConnectionError(e);
         resetLogin();
@@ -251,7 +287,10 @@ const useLoginFlowState = (): LoginFlowState => {
     [initiateLogin, isConnected, showConnectionError, resetLogin, connectAsync, connectors]
   );
 
-  return useMemo(() => ({ loginStep, isLoggingIn, isBusy, signIn }), [loginStep, isLoggingIn, isBusy, signIn]);
+  return useMemo(
+    () => ({ loginStep, isLoggingIn, isBusy, signIn, cancelLogin }),
+    [loginStep, isLoggingIn, isBusy, signIn, cancelLogin]
+  );
 };
 
 const LoginFlowContext = createContext<LoginFlowState | undefined>(undefined);

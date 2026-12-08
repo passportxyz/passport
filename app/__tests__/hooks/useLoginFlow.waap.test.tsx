@@ -270,6 +270,82 @@ describe("LoginFlowProvider", () => {
   });
 });
 
+// #4294: "Logging in…" waited forever when the WaaP window or the wallet's signature panel was closed
+// with ✕, since neither reports anything. Only a reload cleared it.
+describe("useLoginFlow: a sign-in that gets no answer", () => {
+  it("can be cancelled while the WaaP window is open", async () => {
+    connectAsync.mockReturnValue(new Promise(() => {}));
+    const { result } = renderLoginFlow();
+    act(() => {
+      void result.current.signIn({ useWaap: true });
+    });
+    expect(result.current.isLoggingIn).toBe(true);
+
+    act(() => result.current.cancelLogin());
+
+    expect(result.current.isLoggingIn).toBe(false);
+  });
+
+  it("ignores the outcome of a cancelled sign-in", async () => {
+    let fail!: (e: Error) => void;
+    connectAsync.mockReturnValue(new Promise((_, reject) => (fail = reject)));
+    const { result } = renderLoginFlow();
+    act(() => {
+      void result.current.signIn({ useWaap: true });
+    });
+    act(() => result.current.cancelLogin());
+
+    await act(async () => fail(new Error("Something broke")));
+
+    expect(failure).not.toHaveBeenCalled();
+  });
+
+  it("gives up on the sign-in signature after the message's 5-minute lifetime, and says so", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      account = { isConnected: true, address: "0xabc", chainId: 1, chain: { id: 1 }, connector: { id: "io.metamask" } };
+      connectDatastore.mockReturnValue(new Promise(() => {}));
+      const { result } = renderLoginFlow();
+      await act(async () => {
+        await result.current.signIn();
+      });
+      expect(result.current.isLoggingIn).toBe(true);
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(5 * 60 * 1000);
+      });
+
+      expect(result.current.isLoggingIn).toBe(false);
+      expect(failure).toHaveBeenCalledWith(
+        expect.objectContaining({ message: expect.stringMatching(/didn't answer/) })
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  // Signing in by email can take minutes while the user fetches a code; only Cancel ends it.
+  it("waits as long as it takes in the WaaP window", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      connectAsync.mockReturnValue(new Promise(() => {}));
+      const { result } = renderLoginFlow();
+      act(() => {
+        void result.current.signIn({ useWaap: true });
+      });
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(10 * 60 * 1000);
+      });
+
+      expect(result.current.isLoggingIn).toBe(true);
+      expect(failure).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
 // #4305: toasts showed raw library text ("…Version: viem@2.31.7"), and the same one twice.
 describe("useLoginFlow: sign-in error messages", () => {
   const signInConnected = async () => {
