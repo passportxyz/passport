@@ -12,7 +12,13 @@ import { CeramicContextState } from "../../context/ceramicContext";
 
 vi.mock("wagmi", async () => ({
   ...(await vi.importActual("wagmi")),
-  useAccount: () => ({ address: "0x123", isConnected: true }),
+  // The address the test fixture's Passport session belongs to (renderWithContext), on Ethereum.
+  useAccount: () => ({
+    address: "0x1234567890123456789012345678901234567890",
+    isConnected: true,
+    chain: { id: 1 },
+    chainId: 1,
+  }),
 }));
 
 vi.mock("../../utils/helpers", () => ({
@@ -99,7 +105,7 @@ describe("Post-login navigation", () => {
   });
 
   it("navigates to the dashboard once the account has seen onboarding on this device", async () => {
-    markOnboardingSeen("0x123");
+    markOnboardingSeen("0x1234567890123456789012345678901234567890");
     renderWithContext(
       { ...mockCeramicContext, passport: undefined },
       <Router>

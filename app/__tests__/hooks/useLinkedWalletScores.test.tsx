@@ -5,11 +5,16 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 const get = vi.fn();
 let dbAccessToken: string | undefined = "session-token";
+// The page's partner scorer, as the dashboard reads it (customization.scorer.id).
+let scorerId: number | undefined;
 
 vi.mock("axios", () => ({ default: { get: (...args: unknown[]) => get(...args) } }));
 vi.mock("../../config/stamp_config", () => ({ CERAMIC_CACHE_ENDPOINT: "https://scorer.test/ceramic-cache" }));
 vi.mock("../../context/datastoreConnectionContext", () => ({
   useDatastoreConnectionContext: () => ({ dbAccessToken }),
+}));
+vi.mock("../../hooks/useCustomization", () => ({
+  useCustomization: () => ({ scorer: scorerId === undefined ? undefined : { id: scorerId } }),
 }));
 
 import { useLinkedWalletScores } from "../../hooks/useLinkedWalletScores";
@@ -29,6 +34,7 @@ describe("useLinkedWalletScores", () => {
   beforeEach(() => {
     get.mockReset();
     dbAccessToken = "session-token";
+    scorerId = undefined;
   });
 
   // One request per wallet, like the WaaP panel, until the scorer's group scoring is on.
@@ -63,7 +69,7 @@ describe("useLinkedWalletScores", () => {
 
     await waitFor(() =>
       expect(result.current[0].data).toEqual({
-        score: "23.5",
+        score: "23.4",
         points: "250",
         creds: "2",
         stamps: [
@@ -71,6 +77,35 @@ describe("useLinkedWalletScores", () => {
           { provider: "Linkedin", points: "1.2", expires: null },
         ],
       })
+    );
+  });
+
+  // #4334: 19.96 showed as "20", which reads as passing a threshold of 20.
+  it.each([
+    ["19.96", "19.9"],
+    ["19.99999", "19.9"],
+    ["20.00000", "20"],
+    ["2.3", "2.3"],
+    ["0.29999", "0.2"],
+  ])("never rounds a score up: %s shows as %s", async (score, shown) => {
+    get.mockResolvedValue({ data: { score, stamps: {} } });
+
+    const { result } = render([A]);
+
+    await waitFor(() => expect(result.current[0].data?.score).toBe(shown));
+  });
+
+  // #4334: the dashboard scores with the page's partner scorer; the cards must use the same one.
+  it("scores with the page's partner scorer, like the dashboard", async () => {
+    scorerId = 335;
+    get.mockResolvedValue({ data: { score: "1", stamps: {} } });
+
+    const { result } = render([A]);
+
+    await waitFor(() => expect(result.current[0].data).toBeDefined());
+    expect(get).toHaveBeenCalledWith(
+      `https://scorer.test/ceramic-cache/score/${A}?alternate_scorer_id=335`,
+      expect.anything()
     );
   });
 

@@ -92,6 +92,48 @@ describe("ScorerContext", () => {
     vi.clearAllMocks();
   });
 
+  // #4333: signing in as another account in the same tab must never show the previous account's score.
+  describe("another address", () => {
+    it("drops the previous address's score when scoring a new one fails", async () => {
+      vi.mocked(axios)
+        .mockResolvedValueOnce(createV2Response({ address: "0xaaa", score: "25.00000", threshold: "20.00000" }) as any)
+        .mockRejectedValueOnce(new Error("Request failed with status code 500"))
+        .mockRejectedValueOnce(new Error("Request failed with status code 500"));
+
+      let refresh: (address: string) => Promise<void> = async () => {};
+      const TestComponent = () => {
+        const context = React.useContext(ScorerContext);
+        refresh = (address) => context.refreshScore(address, mockDbAccessToken);
+        return (
+          <div>
+            <div data-testid="raw-score">{context.rawScore}</div>
+            <div data-testid="threshold">{context.threshold}</div>
+            <div data-testid="status">{context.scoreState.status}</div>
+          </div>
+        );
+      };
+
+      render(
+        <ScorerContextProvider>
+          <TestComponent />
+        </ScorerContextProvider>
+      );
+
+      await React.act(async () => {
+        await refresh("0xaaa");
+      });
+      expect(screen.getByTestId("raw-score").textContent).toBe("25");
+
+      await React.act(async () => {
+        await refresh("0xbbb");
+      });
+
+      expect(screen.getByTestId("status").textContent).toBe("error");
+      expect(screen.getByTestId("raw-score").textContent).toBe("0");
+      expect(screen.getByTestId("threshold").textContent).toBe("0");
+    });
+  });
+
   describe("API Response Handling", () => {
     it("should handle old API response format (stamp_scores field)", async () => {
       const oldFormatResponse = {

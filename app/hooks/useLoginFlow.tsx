@@ -61,11 +61,19 @@ const findBrowserWalletConnector = async (connectors: readonly Connector[]): Pro
 // The login flow's state. Mounted once by LoginFlowProvider, so every sign-in button (Home, the
 // header) shares one login: one loading state and one place that decides where to go after it.
 const useLoginFlowState = (): LoginFlowState => {
-  const { address, isConnected, isConnecting, isReconnecting, chainId } = useAccount();
+  const { address, isConnected, isConnecting, isReconnecting, chainId, chain } = useAccount();
   const { data: walletClient } = useWalletClient();
   const { switchChainAsync } = useSwitchChain();
   const { connectAsync, connectors } = useConnect();
-  const { dbAccessTokenStatus, connect: connectDatastore } = useDatastoreConnectionContext();
+  const {
+    dbAccessTokenStatus,
+    userAddress: sessionAddress,
+    connect: connectDatastore,
+  } = useDatastoreConnectionContext();
+  // A session counts only for the account it was opened for. One can outlive its account for a
+  // moment, e.g. while an unanswered link signature holds off the account-switch check (#4332).
+  const hasSessionForAddress =
+    dbAccessTokenStatus === "connected" && !!address && sessionAddress?.toLowerCase() === address.toLowerCase();
   const [enabled, setEnabled] = useState(false);
   const [loginStep, setLoginStep] = useState<LoginStep>("NOT_STARTED");
   const isConnectingToDatabaseRef = useRef<boolean>(false);
@@ -96,14 +104,14 @@ const useLoginFlowState = (): LoginFlowState => {
     const newLoginStep = (() => {
       if (!enabled) return "NOT_STARTED";
       else if (!isConnected) return "PENDING_WALLET_CONNECTION";
-      else if (dbAccessTokenStatus !== "connected") return "PENDING_DATABASE_CONNECTION";
+      else if (!hasSessionForAddress) return "PENDING_DATABASE_CONNECTION";
       else return "DONE";
     })();
 
     if (newLoginStep !== loginStep) {
       setLoginStep(newLoginStep);
     }
-  }, [enabled, isConnected, dbAccessTokenStatus, loginStep, address]);
+  }, [enabled, isConnected, hasSessionForAddress, loginStep]);
 
   useEffect(() => {
     // Ensure address is available before navigating (prevents race condition). `enabled` is already
@@ -129,11 +137,20 @@ const useLoginFlowState = (): LoginFlowState => {
           // Ensure wallet is on mainnet before signing SIWE message
           // This fixes an issue where AppKit caches the last chain selection,
           // causing smart wallet signatures to fail verification on the backend.
-          // A still-valid saved session is reused without signing, so no switch is needed then.
-          if (chainId !== 1 && !hasValidStoredSession(address)) {
+          // A still-valid saved session is reused without signing, so no switch is needed then,
+          // unless the wallet is on a chain the app doesn't support (wagmi leaves `chain` unset):
+          // the datastore drops any session there at once, and the app would bounce between Home
+          // and Dashboard (#4331).
+          const onUnsupportedChain = !chain;
+          if (chainId !== 1 && (onUnsupportedChain || !hasValidStoredSession(address))) {
             try {
               await switchChainAsync({ chainId: 1 });
             } catch (switchError) {
+              if (onUnsupportedChain) {
+                throw new Error(
+                  "Your wallet is on a network Passport doesn't support. Switch it to Ethereum and sign in again."
+                );
+              }
               // If switch fails, continue anyway - the SIWE message will still specify chainId: 1
               console.warn("Could not switch to mainnet before signing:", switchError);
             }
@@ -147,7 +164,17 @@ const useLoginFlowState = (): LoginFlowState => {
         }
       }
     })();
-  }, [loginStep, address, walletClient, connectDatastore, showConnectionError, resetLogin, chainId, switchChainAsync]);
+  }, [
+    loginStep,
+    address,
+    walletClient,
+    connectDatastore,
+    showConnectionError,
+    resetLogin,
+    chainId,
+    chain,
+    switchChainAsync,
+  ]);
 
   const isLoggingIn = loginStep !== "DONE" && loginStep !== "NOT_STARTED";
   const isBusy = isLoggingIn || !!isConnecting || !!isReconnecting;

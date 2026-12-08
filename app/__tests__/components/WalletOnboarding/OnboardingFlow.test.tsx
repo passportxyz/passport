@@ -4,6 +4,13 @@ import { render, screen, fireEvent } from "@testing-library/react";
 
 const navigateToPageMock = vi.fn();
 const refreshScoreMock = vi.hoisted(() => vi.fn());
+// The context object is shared, so a test can change the score state before rendering.
+const mockScorer = vi.hoisted(() => ({
+  refreshScore: refreshScoreMock,
+  rawScore: 0,
+  threshold: 20,
+  scoreState: { status: "success" } as { status: string; error?: string },
+}));
 
 let mockAccount: { address: string | undefined; connector?: { id: string } } = { address: "0xabc" };
 let mockDatastore: { dbAccessToken: string | undefined; dbAccessTokenStatus: string } = {
@@ -16,12 +23,7 @@ vi.mock("../../../context/datastoreConnectionContext", () => ({
   useDatastoreConnectionContext: () => mockDatastore,
 }));
 vi.mock("../../../context/scorerContext", () => ({
-  ScorerContext: React.createContext({
-    refreshScore: refreshScoreMock,
-    rawScore: 0,
-    threshold: 20,
-    scoreState: { status: "success" },
-  }),
+  ScorerContext: React.createContext(mockScorer),
 }));
 vi.mock("../../../hooks/useCustomization", () => ({
   useNavigateToPage: () => navigateToPageMock,
@@ -47,14 +49,17 @@ vi.mock("@human.tech/ui/passport", () => ({
   ScoreWindow: ({
     state,
     onContinue,
+    onRetry,
     linkIdentityCta,
   }: {
     state: string;
     onContinue: () => void;
+    onRetry?: () => void;
     linkIdentityCta?: { onClick?: () => void; hidden?: boolean };
   }) => (
     <div>
       <button onClick={onContinue}>score-{state}</button>
+      {onRetry && <button onClick={onRetry}>retry</button>}
       {/* Like the real ScoreWindow (linkIdentityCta ?? {}): shown unless `hidden`, even if left out. */}
       {!linkIdentityCta?.hidden && <button onClick={linkIdentityCta?.onClick}>link-identity</button>}
     </div>
@@ -71,6 +76,9 @@ describe("OnboardingFlow", () => {
     refreshScoreMock.mockReset();
     mockAccount = { address: "0xabc" };
     mockDatastore = { dbAccessToken: "tok", dbAccessTokenStatus: "connected" };
+    mockScorer.rawScore = 0;
+    mockScorer.threshold = 20;
+    mockScorer.scoreState = { status: "success" };
     localStorage.clear();
   });
 
@@ -108,6 +116,36 @@ describe("OnboardingFlow", () => {
     render(<OnboardingFlow />);
     fireEvent.click(screen.getByText("onboarding-skip"));
     expect(screen.getByText("score-verified")).toBeInTheDocument();
+  });
+
+  // #4333: score and threshold both stay 0 when the request fails, which used to read as verified.
+  it("shows an error, not verified, when the score request failed", () => {
+    mockScorer.rawScore = 0;
+    mockScorer.threshold = 0;
+    mockScorer.scoreState = { status: "error", error: "Request failed with status code 500" };
+    render(<OnboardingFlow />);
+    fireEvent.click(screen.getByText("onboarding-skip"));
+
+    expect(screen.getByText("score-error")).toBeInTheDocument();
+    expect(screen.queryByText("score-verified")).not.toBeInTheDocument();
+  });
+
+  it("retries the score from the error state", () => {
+    mockScorer.scoreState = { status: "error", error: "Request failed" };
+    render(<OnboardingFlow />);
+    fireEvent.click(screen.getByText("onboarding-skip"));
+    refreshScoreMock.mockClear();
+
+    fireEvent.click(screen.getByText("retry"));
+
+    expect(refreshScoreMock).toHaveBeenCalledWith("0xabc", "tok", false);
+  });
+
+  it("offers no retry when the score loaded", () => {
+    render(<OnboardingFlow />);
+    fireEvent.click(screen.getByText("onboarding-skip"));
+
+    expect(screen.queryByText("retry")).not.toBeInTheDocument();
   });
 
   it("calls refreshScore on mount when authenticated", () => {

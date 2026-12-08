@@ -2,6 +2,7 @@ import axios from "axios";
 import { useQueries } from "@tanstack/react-query";
 import { CERAMIC_CACHE_ENDPOINT } from "../config/stamp_config";
 import { useDatastoreConnectionContext } from "../context/datastoreConnectionContext";
+import { useCustomization } from "./useCustomization";
 
 /** A stamp that adds to this wallet's score. */
 export type CountingStamp = { provider: string; points: string; expires: string | null };
@@ -22,6 +23,10 @@ const UNKNOWN = "-";
 
 const oneDecimal = (value: string | number) => String(Number(Number(value).toFixed(1)));
 
+// A score is never rounded up, or 19.96 would show as "20" and read as passing a threshold of 20
+// (#4334). The small allowance keeps float error from turning 2.3 into 2.2.
+const scoreOneDecimal = (value: string | number) => String(Math.floor(Number(value) * 10 + 1e-9) / 10);
+
 // One wallet's own score, as on its own Passport. A value that isn't known shows as "-", never
 // as 0, which would read as a real, low score (review on #3959).
 const toLinkedWalletScore = ({ score, stamps, points_data, status, error }: ScoreResponse): LinkedWalletScore => {
@@ -37,7 +42,7 @@ const toLinkedWalletScore = ({ score, stamps, points_data, status, error }: Scor
       expires: stamp.expiration_date ?? null,
     }));
   return {
-    score: oneDecimal(score),
+    score: scoreOneDecimal(score),
     points: points_data ? String(points_data.total_points) : UNKNOWN,
     creds: String(counting.length),
     stamps: counting,
@@ -52,15 +57,19 @@ const STALE_MS = 5 * 60 * 1000;
 // Returns a score per lowercased address once it has loaded; nothing while loading or on failure.
 export const useLinkedWalletScores = (addresses: string[]) => {
   const { dbAccessToken } = useDatastoreConnectionContext();
+  // The page's partner scorer, as the dashboard uses it (scorerContext), so a card and the
+  // dashboard never disagree about the same wallet (#4334).
+  const scorerId = useCustomization().scorer?.id;
+  const scorerQuery = scorerId ? `?alternate_scorer_id=${scorerId}` : "";
 
   const results = useQueries({
     queries: addresses.map((address) => ({
-      queryKey: ["linked-wallet-score", address.toLowerCase()],
+      queryKey: ["linked-wallet-score", address.toLowerCase(), scorerId ?? null],
       enabled: !!dbAccessToken,
       staleTime: STALE_MS,
       retry: 1,
       queryFn: async () => {
-        const { data } = await axios.get<ScoreResponse>(`${CERAMIC_CACHE_ENDPOINT}/score/${address}`, {
+        const { data } = await axios.get<ScoreResponse>(`${CERAMIC_CACHE_ENDPOINT}/score/${address}${scorerQuery}`, {
           headers: { Authorization: `Bearer ${dbAccessToken}` },
         });
         return toLinkedWalletScore(data);

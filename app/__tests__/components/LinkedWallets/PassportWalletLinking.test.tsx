@@ -390,6 +390,81 @@ describe("PassportWalletLinking", () => {
     expect(onExit).not.toHaveBeenCalled();
   });
 
+  // #4335: a link signature left unanswered (MetaMask's panel closed with ✕) never settles, and used
+  // to lock linking, and the account-switch guard, until a reload.
+  describe("an unanswered link signature", () => {
+    const startUnanswered = async () => {
+      linkMock.mockReturnValue(new Promise<void>(() => {}));
+      act(() => {
+        void lastProps.onConnect("walletconnect");
+      });
+      await waitFor(() => expect(lastProps.step).toBe("sign"));
+    };
+
+    it("ends when the user leaves the screen, so a new link can start", async () => {
+      renderLinking();
+      await startUnanswered();
+
+      act(() => lastProps.onClose());
+
+      expect(lastProps.step).toBe("management");
+      await waitFor(() => expect(isWalletLinkInProgress()).toBe(false));
+      expect(restoreActiveConnectionMock).toHaveBeenCalledWith("waap-uid");
+      act(() => {
+        void lastProps.onConnect("walletconnect");
+      });
+      await waitFor(() => expect(connectWalletToLinkMock).toHaveBeenCalledTimes(2));
+    });
+
+    it("ignores the answer to a link the user left", async () => {
+      let answerFirst!: () => void;
+      linkMock
+        .mockReturnValueOnce(new Promise<void>((resolve) => (answerFirst = resolve)))
+        .mockReturnValueOnce(new Promise<void>(() => {}));
+      renderLinking();
+      act(() => {
+        void lastProps.onConnect("walletconnect");
+      });
+      await waitFor(() => expect(lastProps.step).toBe("sign"));
+      act(() => lastProps.onClose());
+      act(() => {
+        void lastProps.onConnect("walletconnect");
+      });
+      await waitFor(() => expect(linkMock).toHaveBeenCalledTimes(2));
+
+      await act(async () => answerFirst());
+
+      expect(lastProps.step).toBe("sign");
+      expect(isWalletLinkInProgress()).toBe(true);
+    });
+
+    it("times out after the signature's 5-minute lifetime", async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      try {
+        renderLinking();
+        await startUnanswered();
+
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(5 * 60 * 1000);
+        });
+
+        await waitFor(() => expect(lastProps.step).toBe("errorGeneric"));
+        await waitFor(() => expect(isWalletLinkInProgress()).toBe(false));
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("ends when the screen closes", async () => {
+      const { unmount } = renderLinking();
+      await startUnanswered();
+
+      unmount();
+
+      await waitFor(() => expect(isWalletLinkInProgress()).toBe(false));
+    });
+  });
+
   it("closing a sub-screen returns to the list; closing the list exits", () => {
     renderLinking();
     act(() => lastProps.onStepChange("unlinkConfirm"));

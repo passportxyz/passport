@@ -29,7 +29,7 @@ export const OnboardingFlow: React.FC = () => {
   const { dbAccessToken, dbAccessTokenStatus } = useDatastoreConnectionContext();
   const { refreshScore } = useContext(ScorerContext);
   const { key } = useCustomization();
-  const { rawScore, threshold, loading } = useOnboardingScore();
+  const { rawScore, threshold, loading, failed } = useOnboardingScore();
 
   // Route user to home when wallet is disconnected (skipped in dev mockup preview)
   useEffect(() => {
@@ -39,14 +39,16 @@ export const OnboardingFlow: React.FC = () => {
     }
   }, [address, dbAccessTokenStatus, preview]);
 
-  // Fetch score as soon as the flow mounts, so it's ready by the score step
-  useEffect(() => {
+  const loadScore = () => {
     if (preview) return;
     if (address && dbAccessTokenStatus === "connected" && dbAccessToken) {
       const forceRescore = key !== DEFAULT_CUSTOMIZATION_KEY;
       refreshScore(address.toLowerCase(), dbAccessToken, forceRescore);
     }
-  }, [address, dbAccessTokenStatus, dbAccessToken, key, preview]);
+  };
+
+  // Fetch score as soon as the flow mounts, so it's ready by the score step
+  useEffect(loadScore, [address, dbAccessTokenStatus, dbAccessToken, key, preview]);
 
   // Reaching the score step (through the cards or Skip) counts as onboarding done for this account
   // on this device: its next login goes straight to the dashboard.
@@ -73,9 +75,11 @@ export const OnboardingFlow: React.FC = () => {
         />
       ) : (
         <ScoreWindow
-          state={loading ? "loading" : rawScore >= threshold ? "verified" : "below"}
+          // A failed request leaves no score for this account, so it is neither verified nor below.
+          state={loading ? "loading" : failed ? "error" : rawScore >= threshold ? "verified" : "below"}
           score={rawScore}
           threshold={threshold}
+          onRetry={failed ? loadScore : undefined}
           onContinue={toDashboard}
           continueLabel="View my Stamps"
           addVerificationsCta={{ onClick: toDashboard }}

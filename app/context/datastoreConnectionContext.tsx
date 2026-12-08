@@ -92,11 +92,10 @@ export const useDatastoreConnection = () => {
     // restore failed, the linked wallet is still active when the link ends, and this signs out as for
     // any other account switch (review on #3959).
     if (walletLinkInProgress) return;
-    // Clear status when wallet disconnected
-    if (
-      (!chain || !isConnected || (connectedAddress && web3ModalAddress !== connectedAddress)) &&
-      dbAccessTokenStatus === "connected"
-    ) {
+    // Clear status when the wallet disconnects or switches to another account. A wallet may report
+    // the same address in another letter case, which is not a switch.
+    const switchedAccount = !!connectedAddress && web3ModalAddress?.toLowerCase() !== connectedAddress.toLowerCase();
+    if ((!chain || !isConnected || switchedAccount) && dbAccessTokenStatus === "connected") {
       console.log("Clearing db access token", chain, isConnected, connectedAddress, web3ModalAddress);
 
       // Handle Human Wallet logout when disconnected from any source
@@ -162,9 +161,7 @@ export const useDatastoreConnection = () => {
         signature,
       });
 
-      const accessToken = authResponse.data?.access as string;
-      setConnectedAddress(address);
-      return accessToken;
+      return authResponse.data?.access as string;
     } catch (error) {
       const msg = `Failed to authenticate user with address: ${address}. Error: ${error}`;
       datadogRum.addError(msg);
@@ -179,6 +176,9 @@ export const useDatastoreConnection = () => {
     const existingToken = window.localStorage.getItem(dbCacheTokenKey);
     if (existingToken) {
       if (isTokenValid(existingToken)) {
+        // Tie the resumed session to its address, as a fresh sign-in does, so switching accounts in
+        // the wallet ends it (#4332).
+        setConnectedAddress(address);
         setDbAccessToken(existingToken);
         setDbAccessTokenStatus("connected");
         setUserAddress(address);
@@ -198,6 +198,7 @@ export const useDatastoreConnection = () => {
       const dbAccessToken = await getPassportDatabaseAccessToken(address, walletClient);
       // Store the token in localStorage
       window.localStorage.setItem(dbCacheTokenKey, dbAccessToken);
+      setConnectedAddress(address);
       setDbAccessToken(dbAccessToken);
       setDbAccessTokenStatus("connected");
       setUserAddress(address);

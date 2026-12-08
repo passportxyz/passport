@@ -17,14 +17,17 @@ export const useOnboardingScore = (): {
   rawScore: number;
   threshold: number;
   loading: boolean;
+  /** The score request failed: score and threshold are not this account's (#4333). */
+  failed: boolean;
 } => {
   const { rawScore, threshold, scoreState } = React.useContext(ScorerContext);
   const mock = getOnboardingMock();
-  if (mock === "nice") return { rawScore: 23, threshold: 20, loading: false };
-  if (mock === "boost") return { rawScore: 5, threshold: 20, loading: false };
+  if (mock === "nice") return { rawScore: 23, threshold: 20, loading: false, failed: false };
+  if (mock === "boost") return { rawScore: 5, threshold: 20, loading: false, failed: false };
   return {
     rawScore,
     threshold,
     loading: scoreState.status === "loading" || scoreState.status === "initial",
+    failed: scoreState.status === "error",
   };
 };

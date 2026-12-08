@@ -15,7 +15,10 @@ vi.mock("../../hooks/useLoginFlow", () => ({
   useLoginFlow: () => loginFlow,
 }));
 
-let mockAccount: { address?: string; isConnected: boolean } = { isConnected: false };
+// wagmi sets `chain` only for a chain the app supports; on any other it is undefined.
+let mockAccount: { address?: string; isConnected: boolean; chain?: { id: number }; chainId?: number } = {
+  isConnected: false,
+};
 vi.mock("wagmi", async (importOriginal) => ({
   ...(await importOriginal<typeof import("wagmi")>()),
   useAccount: () => mockAccount,
@@ -56,7 +59,7 @@ describe("Home sign-in options", () => {
 
   // After a refresh the wallet reconnects; a still-valid session resumes without a new signature.
   it("resumes a still-valid session when the wallet reconnects", () => {
-    mockAccount = { address: "0xabc", isConnected: true };
+    mockAccount = { address: "0xabc", isConnected: true, chain: { id: 1 }, chainId: 1 };
     localStorage.setItem("dbcache-token-0xabc", sessionToken(3600));
     renderHome();
 
@@ -64,8 +67,18 @@ describe("Home sign-in options", () => {
     expect(signIn.mock.calls[0]).toEqual([]);
   });
 
+  // #4331: on an unsupported chain the datastore drops a resumed session at once and the dashboard
+  // sends the user back here, which resumed it again: an endless Home ↔ Dashboard loop.
+  it("does not resume while the wallet is on a chain the app doesn't support", () => {
+    mockAccount = { address: "0xabc", isConnected: true, chainId: 56 };
+    localStorage.setItem("dbcache-token-0xabc", sessionToken(3600));
+    renderHome();
+
+    expect(signIn).not.toHaveBeenCalled();
+  });
+
   it("does not resume when the saved session has expired", () => {
-    mockAccount = { address: "0xabc", isConnected: true };
+    mockAccount = { address: "0xabc", isConnected: true, chain: { id: 1 }, chainId: 1 };
     localStorage.setItem("dbcache-token-0xabc", sessionToken(-60));
     renderHome();
 
@@ -74,7 +87,7 @@ describe("Home sign-in options", () => {
 
   // A login already running (started from the header, say) must not start a second one.
   it("does not resume while a login is already running", () => {
-    mockAccount = { address: "0xabc", isConnected: true };
+    mockAccount = { address: "0xabc", isConnected: true, chain: { id: 1 }, chainId: 1 };
     localStorage.setItem("dbcache-token-0xabc", sessionToken(3600));
     loginFlow = { ...loginFlow, isBusy: true, isLoggingIn: true, loginStep: "PENDING_DATABASE_CONNECTION" };
     renderHome();

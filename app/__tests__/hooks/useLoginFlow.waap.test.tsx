@@ -6,6 +6,8 @@ const connectAsync = vi.fn();
 const failure = vi.fn();
 const navigateToPage = vi.fn();
 const connectDatastore = vi.fn();
+const switchChainAsync = vi.fn();
+let storedSession = false;
 // window.ethereum, and the providers wagmi's connectors return.
 const ethereum = { isMetaMask: true };
 const otherWallet = {};
@@ -20,17 +22,23 @@ const announcedConnector = (id: string, provider: object) => ({
 let connectors: object[] = [];
 let account: Record<string, unknown> = {};
 let dbAccessTokenStatus = "idle";
+// The address the Passport session belongs to.
+let sessionAddress: string | undefined;
 
 vi.mock("wagmi", () => ({
   useAccount: () => account,
   useWalletClient: () => ({ data: { signMessage: vi.fn() } }),
-  useSwitchChain: () => ({ switchChainAsync: vi.fn() }),
+  useSwitchChain: () => ({ switchChainAsync }),
   useConnect: () => ({ connectAsync, connectors }),
 }));
 
 vi.mock("../../context/datastoreConnectionContext", () => ({
-  hasValidStoredSession: () => false,
-  useDatastoreConnectionContext: () => ({ dbAccessTokenStatus, connect: connectDatastore }),
+  hasValidStoredSession: () => storedSession,
+  useDatastoreConnectionContext: () => ({
+    dbAccessTokenStatus,
+    userAddress: sessionAddress,
+    connect: connectDatastore,
+  }),
 }));
 
 vi.mock("../../hooks/useCustomization", () => ({ useNavigateToPage: () => navigateToPage }));
@@ -73,9 +81,12 @@ beforeEach(() => {
   failure.mockReset();
   navigateToPage.mockReset();
   connectDatastore.mockReset();
+  switchChainAsync.mockReset();
+  storedSession = false;
   connectors = [waap, injected];
   account = { isConnected: false };
   dbAccessTokenStatus = "idle";
+  sessionAddress = undefined;
   (window as { ethereum?: object }).ethereum = ethereum;
   localStorage.clear();
 });
@@ -141,6 +152,7 @@ describe("LoginFlowProvider", () => {
   const loggedIn = (connectorId: string) => {
     account = { isConnected: true, address: "0xabc", connector: { id: connectorId } };
     dbAccessTokenStatus = "connected";
+    sessionAddress = "0xabc";
   };
 
   it("refuses to run outside the provider, instead of a private copy", () => {
@@ -203,6 +215,37 @@ describe("LoginFlowProvider", () => {
     expect(navigateToPage).toHaveBeenCalledWith("wallet-onboarding");
   });
 
+  // #4332 (B): a session still open for the previous account, e.g. kept by an unanswered link
+  // signature, must not count as signing in the new one.
+  it("asks for a session for the new account when the open one belongs to another", async () => {
+    account = { isConnected: true, address: "0xabc", connector: { id: "waap" } };
+    dbAccessTokenStatus = "connected";
+    sessionAddress = "0xold";
+    const { result } = renderLoginFlow();
+
+    await act(async () => {
+      await result.current.signIn({ useWaap: true });
+    });
+
+    expect(connectDatastore).toHaveBeenCalledWith("0xabc", expect.anything());
+    expect(navigateToPage).not.toHaveBeenCalled();
+    expect(result.current.isLoggingIn).toBe(true);
+  });
+
+  it("treats the same address in another letter case as the same account", async () => {
+    account = { isConnected: true, address: "0xAbC", connector: { id: "waap" } };
+    dbAccessTokenStatus = "connected";
+    sessionAddress = "0xabc";
+    const { result } = renderLoginFlow();
+
+    await act(async () => {
+      await result.current.signIn({ useWaap: true });
+    });
+
+    expect(connectDatastore).not.toHaveBeenCalled();
+    expect(navigateToPage).toHaveBeenCalledTimes(1);
+  });
+
   // The state lives for the whole session, so a finished login must leave it ready for the next.
   it("signs in again after a completed login", async () => {
     account = { isConnected: true, address: "0xabc", connector: { id: "waap" } };
@@ -214,6 +257,7 @@ describe("LoginFlowProvider", () => {
     expect(connectDatastore).toHaveBeenCalledTimes(1);
 
     dbAccessTokenStatus = "connected";
+    sessionAddress = "0xabc";
     rerender();
     expect(navigateToPage).toHaveBeenCalledTimes(1);
 
@@ -222,5 +266,58 @@ describe("LoginFlowProvider", () => {
       await result.current.signIn({ useWaap: true });
     });
     expect(connectDatastore).toHaveBeenCalledTimes(2);
+  });
+});
+
+// #4331: a saved session skipped the switch to Ethereum. On a chain the app doesn't support, the
+// datastore then dropped the session at once and the app bounced between Home and Dashboard.
+describe("useLoginFlow: wallet on a chain the app doesn't support", () => {
+  // wagmi leaves `chain` undefined for a chain outside the app's config.
+  const onUnsupportedChain = () => {
+    account = { isConnected: true, address: "0xabc", chainId: 56, connector: { id: "io.metamask" } };
+  };
+
+  it("asks to switch to Ethereum even when a saved session would be reused", async () => {
+    onUnsupportedChain();
+    storedSession = true;
+    switchChainAsync.mockResolvedValue({ id: 1 });
+
+    const { result } = renderLoginFlow();
+    await act(async () => {
+      await result.current.signIn();
+    });
+
+    expect(switchChainAsync).toHaveBeenCalledWith({ chainId: 1 });
+    expect(connectDatastore).toHaveBeenCalled();
+  });
+
+  it("stops, and says why, when the switch is refused", async () => {
+    onUnsupportedChain();
+    storedSession = true;
+    switchChainAsync.mockRejectedValue(new Error("User rejected the request."));
+    const { result } = renderLoginFlow();
+
+    await act(async () => {
+      await result.current.signIn();
+    });
+
+    expect(connectDatastore).not.toHaveBeenCalled();
+    expect(failure).toHaveBeenCalledWith(
+      expect.objectContaining({ message: expect.stringMatching(/network Passport doesn't support/) })
+    );
+    expect(result.current.isLoggingIn).toBe(false);
+  });
+
+  it("reuses a saved session on a supported chain without a switch", async () => {
+    account = { isConnected: true, address: "0xabc", chainId: 10, chain: { id: 10 }, connector: { id: "waap" } };
+    storedSession = true;
+
+    const { result } = renderLoginFlow();
+    await act(async () => {
+      await result.current.signIn();
+    });
+
+    expect(switchChainAsync).not.toHaveBeenCalled();
+    expect(connectDatastore).toHaveBeenCalled();
   });
 });

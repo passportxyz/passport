@@ -198,6 +198,47 @@ describe("<DatastoreConnectionContext>", () => {
     });
   });
 
+  // #4332: a session resumed from a saved token wasn't tied to its address, so switching accounts in
+  // the wallet after a refresh kept the old session while the header showed the new account.
+  describe("a resumed session", () => {
+    const rerenderProvider = (rerender: (ui: React.ReactElement) => void) =>
+      rerender(
+        <DatastoreConnectionContextProvider>
+          <CeramicContext.Provider value={mockCeramicContext}>
+            <TestingComponent />
+          </CeramicContext.Provider>
+        </DatastoreConnectionContextProvider>
+      );
+
+    const resume = async () => {
+      localStorage.setItem(`dbcache-token-${mockAddress}`, validRS256Token);
+      const view = renderTestComponent();
+      fireEvent.click(screen.getByRole("button"));
+      await waitFor(() => expect(screen.getByTestId("db-access-token-status").textContent).toContain("connected"));
+      expect(mockWalletClient.signMessage).not.toHaveBeenCalled();
+      return view;
+    };
+
+    it("signs out when the wallet switches to another account", async () => {
+      const { rerender } = await resume();
+
+      activeAddress = LINKED_WALLET;
+      rerenderProvider(rerender);
+
+      await waitFor(() => expect(screen.getByTestId("db-access-token-status").textContent).toContain("idle"));
+      expect(screen.getByTestId("user-address").textContent).toBe("");
+    });
+
+    it("stays signed in when the wallet reports the same address in another letter case", async () => {
+      const { rerender } = await resume();
+
+      activeAddress = mockAddress.toLowerCase();
+      rerenderProvider(rerender);
+
+      expect(screen.getByTestId("db-access-token-status").textContent).toContain("connected");
+    });
+  });
+
   describe("SIWE authentication", () => {
     it("should authenticate using SIWE and store token", async () => {
       renderTestComponent();

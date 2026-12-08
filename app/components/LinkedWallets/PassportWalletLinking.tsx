@@ -33,6 +33,27 @@ const LINK_ANOTHER_WALLET: WalletTypeOption = {
   subtitle: "MetaMask, Rabby, WalletConnect and more",
 };
 
+// WaaP's link signature request lives 5 minutes (its nonce lifetime, internal-docs#3513). An answer
+// after that is refused anyway, so stop waiting then instead of holding linking locked.
+export const LINK_SIGNATURE_TIMEOUT_MS = 5 * 60 * 1000;
+
+class LinkTimeoutError extends Error {
+  constructor() {
+    super("The wallet did not answer the link request in time");
+    this.name = "LinkTimeoutError";
+  }
+}
+
+const withTimeout = <T,>(promise: Promise<T>, ms: number): Promise<T> => {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new LinkTimeoutError()), ms);
+  });
+  return Promise.race([promise, timeout]).finally(() => {
+    if (timer !== undefined) clearTimeout(timer);
+  });
+};
+
 // The animated glass loader the design system's Passport walkthrough uses for wait steps
 // (PASSPORT_LOADING_MOTION in @human.tech/ui, not exported). Served from public/graphics.
 const PASSPORT_LOADING_MOTION = "/graphics/passport-glass/humantech-loading-motion.webp";
@@ -75,8 +96,31 @@ export const PassportWalletLinking = ({
   // Controlled, so the component's demo timers never run a fake link.
   const [step, setStep] = useState<WalletLinkingStep>("management");
   const [pendingWallet, setPendingWallet] = useState<LinkedWallet>();
-  const linking = useRef(false);
-  const backToList = () => (step === "management" ? onExit() : setStep("management"));
+  // The link that is running, if any. A signature left unanswered never settles, so the link also
+  // ends when the user leaves it, the screen closes or it times out; ending it frees the next link
+  // and the account-switch guard (#4335). The id tells a late answer from the current attempt.
+  const activeLink = useRef<{ id: number; end: () => Promise<void> } | null>(null);
+  const linkAttempts = useRef(0);
+  // The last link's cleanup. A new link waits for it, or that cleanup would end the new link's
+  // WalletConnect session and lift its guard.
+  const linkEnded = useRef<Promise<void>>(Promise.resolve());
+  const endLink = async () => {
+    const current = activeLink.current;
+    if (!current) return;
+    activeLink.current = null;
+    linkEnded.current = current.end();
+    await linkEnded.current;
+  };
+  useEffect(
+    () => () => {
+      void endLink();
+    },
+    []
+  );
+  const backToList = () => {
+    void endLink();
+    return step === "management" ? onExit() : setStep("management");
+  };
   // Controlled, the design system answers the error screens' buttons with onClose ("Try a different
   // wallet" on error409; "Try again" and "Cancel" on errorGeneric), so they can't be told apart here.
   // The picker serves all of them: try again from there, or back out to the list. Telling Retry from
@@ -110,20 +154,45 @@ export const PassportWalletLinking = ({
   // connect the wallet → it signs the SIWE link message → WaaP records the link.
   const startLink = async () => {
     // A second click while a link runs would open a second connect window.
-    if (linking.current) return;
-    linking.current = true;
+    if (activeLink.current) return;
+    const id = ++linkAttempts.current;
+    const isCurrent = () => activeLink.current?.id === id;
+    // Claim the slot at once, so a second click can't start another link while this one waits.
+    activeLink.current = { id, end: async () => {} };
+    await linkEnded.current;
+    if (!isCurrent()) return;
     // Connecting the wallet to link makes it wagmi's active connection for a moment; don't treat
     // that as an account switch (which logs the user out) until restoreActiveConnection undoes it.
     setWalletLinkInProgress(true);
     const releaseActiveConnection = connectorUid ? holdActiveConnection(connectorUid) : undefined;
+    activeLink.current = {
+      id,
+      end: async () => {
+        releaseActiveConnection?.();
+        try {
+          // Ending the WalletConnect session also drops a signature request still open in the wallet.
+          await disconnectWalletToLink();
+          if (connectorUid) await restoreActiveConnection(connectorUid);
+        } catch (error) {
+          console.error("Could not restore the WaaP connection after linking", error);
+        } finally {
+          // Always lift the guard, or the account-switch logout would stay off for the session.
+          setWalletLinkInProgress(false);
+        }
+      },
+    };
     setStep("connecting");
     try {
       const walletAddress = await connectWalletToLink();
+      if (!isCurrent()) return;
       setPendingWallet(toLinkedWallet(walletAddress));
       setStep("sign");
-      await link(walletAddress);
+      await withTimeout(link(walletAddress), LINK_SIGNATURE_TIMEOUT_MS);
+      if (!isCurrent()) return;
       setStep("success");
     } catch (error) {
+      // The user left this link, or another replaced it: its outcome no longer belongs on screen.
+      if (!isCurrent()) return;
       console.error("Error linking wallet", error);
       const linkFailure = classifyLinkError(error);
       if (linkFailure === "limit") {
@@ -134,17 +203,7 @@ export const PassportWalletLinking = ({
         setStep(linkFailure === "cancelled" ? "picker" : linkFailure === "conflict" ? "error409" : "errorGeneric");
       }
     } finally {
-      releaseActiveConnection?.();
-      try {
-        await disconnectWalletToLink();
-        if (connectorUid) await restoreActiveConnection(connectorUid);
-      } catch (error) {
-        console.error("Could not restore the WaaP connection after linking", error);
-      } finally {
-        // Always lift the guard, or the account-switch logout would stay off for the session.
-        setWalletLinkInProgress(false);
-        linking.current = false;
-      }
+      if (isCurrent()) await endLink();
     }
   };
 

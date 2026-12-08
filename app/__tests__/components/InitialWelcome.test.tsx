@@ -6,6 +6,7 @@ import { useNavigate } from "react-router-dom";
 vi.mock("react-router-dom", () => ({
   useNavigate: vi.fn(),
   useParams: vi.fn(() => ({})),
+  useLocation: vi.fn(() => ({ pathname: "/" })),
 }));
 
 const defaultProps = {

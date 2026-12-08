@@ -35,7 +35,7 @@ describe("useOnboardingScore", () => {
       }),
     });
 
-    expect(result.current).toEqual({ rawScore: 1, threshold: 99, loading: false });
+    expect(result.current).toEqual({ rawScore: 1, threshold: 99, loading: false, failed: false });
   });
 
   it("returns the 'nice' mock override regardless of provider values", () => {
@@ -49,7 +49,7 @@ describe("useOnboardingScore", () => {
       }),
     });
 
-    expect(result.current).toEqual({ rawScore: 23, threshold: 20, loading: false });
+    expect(result.current).toEqual({ rawScore: 23, threshold: 20, loading: false, failed: false });
   });
 
   it("returns the 'boost' mock override regardless of provider values", () => {
@@ -63,7 +63,7 @@ describe("useOnboardingScore", () => {
       }),
     });
 
-    expect(result.current).toEqual({ rawScore: 5, threshold: 20, loading: false });
+    expect(result.current).toEqual({ rawScore: 5, threshold: 20, loading: false, failed: false });
   });
 
   it("falls back to context values with loading false on success", () => {
@@ -77,7 +77,7 @@ describe("useOnboardingScore", () => {
       }),
     });
 
-    expect(result.current).toEqual({ rawScore: 12, threshold: 20, loading: false });
+    expect(result.current).toEqual({ rawScore: 12, threshold: 20, loading: false, failed: false });
   });
 
   it("reports loading true when scoreState status is 'loading'", () => {
@@ -92,6 +92,20 @@ describe("useOnboardingScore", () => {
     });
 
     expect(result.current.loading).toBe(true);
+  });
+
+  it("reports a failed score, not loading, when scoreState status is 'error'", () => {
+    setHash("");
+
+    const { result } = renderHook(() => useOnboardingScore(), {
+      wrapper: wrapperWithValue({
+        rawScore: 0,
+        threshold: 0,
+        scoreState: { status: "error", error: "Request failed" },
+      }),
+    });
+
+    expect(result.current).toEqual({ rawScore: 0, threshold: 0, loading: false, failed: true });
   });
 
   it("reports loading true when scoreState status is 'initial'", () => {

@@ -16,7 +16,7 @@ import { useAccount } from "wagmi";
 import posthog from "posthog-js";
 
 export default function Home() {
-  const { address, isConnected } = useAccount();
+  const { address, isConnected, chain } = useAccount();
   // Shared with the header's Connect Wallet (LoginFlowProvider): one login, one loading state, and
   // the provider decides where to go after it.
   const { isBusy, signIn, loginStep } = useLoginFlow();
@@ -34,10 +34,14 @@ export default function Home() {
   const resumedSession = useRef(false);
   useEffect(() => {
     if (resumedSession.current || !isConnected || !address || loginStep !== "NOT_STARTED") return;
+    // Not while the wallet is on a chain the app doesn't support (wagmi leaves `chain` unset): the session
+    // would be dropped at once and the dashboard would send the user back here, endlessly (#4331).
+    // Signing in asks to switch chains instead.
+    if (!chain) return;
     if (!hasValidStoredSession(address)) return;
     resumedSession.current = true;
     signIn();
-  }, [isConnected, address, loginStep, signIn]);
+  }, [isConnected, address, chain, loginStep, signIn]);
 
   // The only sign-in: WaaP's window, with email, phone, social or an external wallet.
   const handleConnectWallet = useCallback(() => {
