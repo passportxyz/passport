@@ -10,13 +10,15 @@ name: Library - Deploy to GCP
 # and write (and the Metadata read that comes with it) and nothing else. Each
 # step that dispatches mints its own token from it, as an installation token
 # lasts an hour. Store the app's ID (or Client ID) as the variable
-# CORE_INFRA_APP_ID and its private key as the secret CORE_INFRA_APP_PRIVATE_KEY,
+# COREINFRAAPP_ID and its private key as the secret COREINFRAAPPPRIVATEKEY,
 # both only in the gcp-release environment, never at repository level, and limit
 # that environment's deployment branches to main, so a workflow run from any
 # other branch cannot mint a token. Create the environment before the first run:
 # GitHub creates a missing one on use, unprotected. Callers pass the key by name,
 # as an environment secret a caller does not pass resolves empty here; the
 # environment's value takes precedence over anything they pass.
+# The two names are spelled exactly as they exist in the environment, without
+# the usual underscores. Renaming the secret means re-entering the private key.
 
 on:
   workflow_call:
@@ -38,7 +40,7 @@ on:
         type: boolean
         default: false
     secrets:
-      CORE_INFRA_APP_PRIVATE_KEY:
+      COREINFRAAPPPRIVATEKEY:
         required: false
 
 permissions:
@@ -87,8 +89,8 @@ jobs:
         id: build-token
         uses: actions/create-github-app-token@v3
         with:
-          client-id: ${{ vars.CORE_INFRA_APP_ID }}
-          private-key: ${{ secrets.CORE_INFRA_APP_PRIVATE_KEY }}
+          client-id: ${{ vars.COREINFRAAPP_ID }}
+          private-key: ${{ secrets.COREINFRAAPPPRIVATEKEY }}
           owner: passportxyz
           repositories: core-infra
           permission-actions: write
@@ -128,8 +130,8 @@ jobs:
         id: deploy-token
         uses: actions/create-github-app-token@v3
         with:
-          client-id: ${{ vars.CORE_INFRA_APP_ID }}
-          private-key: ${{ secrets.CORE_INFRA_APP_PRIVATE_KEY }}
+          client-id: ${{ vars.COREINFRAAPP_ID }}
+          private-key: ${{ secrets.COREINFRAAPPPRIVATEKEY }}
           owner: passportxyz
           repositories: core-infra
           permission-actions: write
@@ -177,8 +179,8 @@ jobs:
         id: sites-token
         uses: actions/create-github-app-token@v3
         with:
-          client-id: ${{ vars.CORE_INFRA_APP_ID }}
-          private-key: ${{ secrets.CORE_INFRA_APP_PRIVATE_KEY }}
+          client-id: ${{ vars.COREINFRAAPP_ID }}
+          private-key: ${{ secrets.COREINFRAAPPPRIVATEKEY }}
           owner: passportxyz
           repositories: core-infra
           permission-actions: write
