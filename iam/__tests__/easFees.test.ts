@@ -175,12 +175,14 @@ describe("getEASFeeAmount", () => {
     );
   });
 
-  it("logs Redis errors when caching the price fails", async () => {
+  it("logs Redis errors when caching the price fails, and still uses the previously cached price", async () => {
+    store = { ethPrice: "2000", ethPriceLastUpdate: (Date.now() - SIX_MINUTES).toString() };
     mockedGet.mockResolvedValueOnce(alchemyResponse("3000"));
     jest.spyOn(PassportCache.prototype, "set").mockRejectedValueOnce(new Error("Failed to store in cache"));
 
-    await getEASFeeAmount(2).catch(() => {});
+    const result = await getEASFeeAmount(2);
 
+    expect(result).toEqual(parseEther((2 / 2000).toFixed(18)));
     expect(loggerSpy).toHaveBeenCalledWith(
       "REDIS CONNECTION ERROR: Failed to cache ETH price, Error: Failed to store in cache"
     );
