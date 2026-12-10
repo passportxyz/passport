@@ -149,4 +149,25 @@ describe("POST /eas/scoreV2", () => {
     expect(getEASFeeAmountMock).toHaveBeenCalledTimes(1);
     expect(getEASFeeAmountMock).toHaveBeenCalledWith(expectedFeeUsd);
   });
+
+  it("returns a JSON 500 when the fee cannot be computed", async () => {
+    getEASFeeAmountMock.mockRejectedValueOnce(
+      new identityMock.serverUtils.ApiError(
+        "Unable to compute the attestation fee, please try again later",
+        "500_SERVER_ERROR"
+      )
+    );
+
+    const response = await request(app)
+      .post("/api/v0.0.0/eas/scoreV2")
+      .send({ recipient, nonce: 0, chainIdHex })
+      .set("Accept", "application/json")
+      .expect(500)
+      .expect("Content-Type", /json/);
+
+    expect(response.body).toEqual({
+      error: "Unable to compute the attestation fee, please try again later",
+      code: 500,
+    });
+  });
 });
