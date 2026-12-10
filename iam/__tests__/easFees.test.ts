@@ -1,140 +1,190 @@
+import axios from "axios";
 import { parseEther } from "ethers";
 import { getEASFeeAmount } from "../src/utils/easFees.js";
-import Moralis from "moralis";
 import { PassportCache } from "@gitcoin/passport-platforms";
 import { logger } from "../src/utils/logger.js";
+import { serverUtils } from "../src/utils/identityHelper.js";
 
-jest.mock("moralis", () => ({
-  EvmApi: {
-    token: {
-      getTokenPrice: jest.fn().mockResolvedValue({
-        result: { usdPrice: 3000 },
-      }),
-    },
+jest.mock("axios", () => ({
+  __esModule: true,
+  default: {
+    get: jest.fn(),
+    isAxiosError: (e: any) => Boolean(e?.isAxiosError),
   },
 }));
 
+const mockedGet = axios.get as jest.Mock;
+const ALCHEMY_KEY = "test-alchemy-key";
+const SIX_MINUTES = 1000 * 60 * 6;
+
+const alchemyResponse = (value: string) => ({
+  data: {
+    data: [
+      {
+        symbol: "ETH",
+        prices: [{ currency: "usd", value, lastUpdatedAt: "2026-12-10T00:00:00Z" }],
+        error: null,
+      },
+    ],
+  },
+});
+
+// In-memory stand-in for Redis, keyed like the real cache
+let store: Record<string, string>;
+
+const mockCache = () => {
+  jest.spyOn(PassportCache.prototype, "get").mockImplementation((key: string) => Promise.resolve(store[key] ?? null));
+  jest.spyOn(PassportCache.prototype, "set").mockImplementation((key: string, value: string) => {
+    store[key] = value;
+    return Promise.resolve();
+  });
+};
+
 jest.spyOn(PassportCache.prototype, "init").mockImplementation(() => Promise.resolve());
 
-describe("EthPriceLoader", () => {
-  beforeAll(() => {
-    jest.useFakeTimers();
+describe("getEASFeeAmount", () => {
+  let loggerSpy: jest.SpyInstance;
+
+  beforeEach(() => {
+    process.env.ALCHEMY_API_KEY = ALCHEMY_KEY;
+    store = {};
+    mockCache();
+    mockedGet.mockReset();
+    loggerSpy = jest.spyOn(logger, "error").mockImplementation(() => {});
   });
 
   afterEach(() => {
-    jest.advanceTimersByTime(1000 * 60 * 6); // Advance by 6 minutes
-    jest.clearAllMocks();
+    jest.restoreAllMocks();
+    jest.spyOn(PassportCache.prototype, "init").mockImplementation(() => Promise.resolve());
   });
 
-  describe("getEASFeeAmount", () => {
-    it("should calculate the correct EAS Fee amount based on the current ETH price", async () => {
-      jest.spyOn(PassportCache.prototype, "get").mockImplementation((key) => {
-        if (key === "ethPrice") {
-          return Promise.resolve("3000");
-        } else {
-          return Promise.resolve(null);
-        }
-      });
-      const usdFeeAmount = 2;
-      const result = await getEASFeeAmount(usdFeeAmount);
+  it("fetches the ETH/USD price from Alchemy and computes the fee", async () => {
+    mockedGet.mockResolvedValueOnce(alchemyResponse("3000.00"));
 
-      const expectedEthFeeAmount = usdFeeAmount / 3000;
-      const expectedBigNumberValue = parseEther(expectedEthFeeAmount.toFixed(18));
+    const result = await getEASFeeAmount(2);
 
-      expect(result).toEqual(expectedBigNumberValue);
-    });
-
-    it("should handle Moralis errors gracefully", async () => {
-      const loggerSpy = jest.spyOn(logger, "error").mockImplementation(() => {});
-      let count = 0;
-      jest.spyOn(PassportCache.prototype, "get").mockImplementation((key) => {
-        count += 1;
-        if (key === "ethPrice") {
-          if (count === 1) {
-            return Promise.resolve(null);
-          }
-          return Promise.resolve("3000");
-        } else if (key === "ethPriceLastUpdate") {
-          return Promise.resolve((Date.now() - 1000 * 60 * 6).toString());
-        }
-        return Promise.resolve(null);
-      });
-
-      jest.spyOn(PassportCache.prototype, "set").mockImplementation(() => Promise.resolve());
-
-      (Moralis.EvmApi.token.getTokenPrice as jest.Mock<any>).mockRejectedValueOnce(new Error("Failed fetching price"));
-      await getEASFeeAmount(2);
-      expect(loggerSpy).toHaveBeenCalledWith("MORALIS ERROR: Failed to get ETH price, Error: Failed fetching price");
-    });
-
-    it("should handle Redis errors gracefully", async () => {
-      const loggerSpy = jest.spyOn(logger, "error").mockImplementation(() => {});
-      let count = 0;
-      jest.spyOn(PassportCache.prototype, "get").mockImplementation((key) => {
-        count += 1;
-        if (key === "ethPrice") {
-          if (count === 1) {
-            return Promise.resolve(null);
-          }
-          return Promise.resolve("3000");
-        } else if (key === "ethPriceLastUpdate") {
-          return Promise.resolve((Date.now() - 1000 * 60 * 6).toString());
-        }
-        return Promise.resolve(null);
-      });
-
-      jest.spyOn(PassportCache.prototype, "set").mockRejectedValueOnce(new Error("Failed to store in cache"));
-
-      await getEASFeeAmount(2);
-      expect(loggerSpy).toHaveBeenCalledWith(
-        "REDIS CONNECTION ERROR: Failed to cache ETH price, Error: Failed to store in cache"
-      );
-    });
+    expect(result).toEqual(parseEther((2 / 3000).toFixed(18)));
+    expect(mockedGet).toHaveBeenCalledTimes(1);
+    const [url, config] = mockedGet.mock.calls[0];
+    expect(url).toBe("https://api.g.alchemy.com/prices/v1/tokens/by-symbol");
+    expect(config.params).toEqual({ symbols: "ETH" });
+    expect(config.headers.Authorization).toBe(`Bearer ${ALCHEMY_KEY}`);
+    expect(config.timeout).toBeGreaterThan(0);
+    expect(store.ethPrice).toBe("3000");
+    expect(store.ethPriceLastUpdate).toBeDefined();
   });
 
-  it("should call Moralis API only once if getEASFeeAmount is called multiple times in succession before cachePeriod is reached", async () => {
-    let calls = 0;
-    jest.spyOn(PassportCache.prototype, "get").mockImplementation((key) => {
-      calls += 1;
-      if (key === "ethPrice") {
-        return Promise.resolve("3000");
-      } else if (key === "ethPriceLastUpdate") {
-        if (calls === 1) {
-          return Promise.resolve((Date.now() - 1000 * 60 * 6).toString());
-        } else {
-          return Promise.resolve((Date.now() - 1000).toString());
-        }
-      }
-      return Promise.resolve(null);
-    });
+  it("uses the cached price without calling Alchemy while the cache is fresh", async () => {
+    store = { ethPrice: "2500", ethPriceLastUpdate: (Date.now() - 1000).toString() };
 
-    jest.spyOn(PassportCache.prototype, "set").mockImplementation(() => Promise.resolve());
+    const result = await getEASFeeAmount(2);
+
+    expect(result).toEqual(parseEther((2 / 2500).toFixed(18)));
+    expect(mockedGet).not.toHaveBeenCalled();
+  });
+
+  it("calls Alchemy only once across calls within the cache period", async () => {
+    mockedGet.mockResolvedValue(alchemyResponse("3000"));
 
     await getEASFeeAmount(2);
     await getEASFeeAmount(3);
     await getEASFeeAmount(4);
 
-    expect(Moralis.EvmApi.token.getTokenPrice).toHaveBeenCalledTimes(1);
+    expect(mockedGet).toHaveBeenCalledTimes(1);
   });
 
-  it("should call Moralis API again if cachePeriod is exceeded", async () => {
-    let calls = 0;
-    jest.spyOn(PassportCache.prototype, "get").mockImplementation((key) => {
-      calls += 1;
-      if (key === "ethPrice") {
-        return Promise.resolve("3000");
-      } else if (key === "ethPriceLastUpdate") {
-        return Promise.resolve((Date.now() - 1000 * 60 * 6).toString());
-      }
-      return Promise.resolve(null);
+  it("calls Alchemy again once the cache period is exceeded", async () => {
+    mockedGet.mockResolvedValue(alchemyResponse("3000"));
+
+    await getEASFeeAmount(2);
+    store.ethPriceLastUpdate = (Date.now() - SIX_MINUTES).toString();
+    await getEASFeeAmount(2);
+
+    expect(mockedGet).toHaveBeenCalledTimes(2);
+  });
+
+  it("falls back to the stale cached price when Alchemy returns an HTTP error, without logging the key", async () => {
+    store = { ethPrice: "2000", ethPriceLastUpdate: (Date.now() - SIX_MINUTES).toString() };
+    mockedGet.mockRejectedValueOnce({
+      isAxiosError: true,
+      message: "Request failed with status code 401",
+      response: { status: 401, data: "Must be authenticated!" },
+      config: { headers: { Authorization: `Bearer ${ALCHEMY_KEY}` } },
     });
 
-    await getEASFeeAmount(2);
+    const result = await getEASFeeAmount(2);
 
-    jest.advanceTimersByTime(1000 * 60 * 6);
+    expect(result).toEqual(parseEther((2 / 2000).toFixed(18)));
+    expect(loggerSpy).toHaveBeenCalledWith("ETH PRICE ERROR: Failed to get ETH price, HTTP 401");
+    for (const call of loggerSpy.mock.calls) {
+      expect(JSON.stringify(call)).not.toContain(ALCHEMY_KEY);
+    }
+  });
 
-    await getEASFeeAmount(2);
+  it("falls back to the stale cached price when the request times out", async () => {
+    store = { ethPrice: "2000", ethPriceLastUpdate: (Date.now() - SIX_MINUTES).toString() };
+    mockedGet.mockRejectedValueOnce({
+      isAxiosError: true,
+      code: "ECONNABORTED",
+      message: "timeout of 5000ms exceeded",
+    });
 
-    expect(Moralis.EvmApi.token.getTokenPrice).toHaveBeenCalledTimes(2);
+    const result = await getEASFeeAmount(2);
+
+    expect(result).toEqual(parseEther((2 / 2000).toFixed(18)));
+    expect(loggerSpy).toHaveBeenCalledWith(
+      "ETH PRICE ERROR: Failed to get ETH price, ECONNABORTED: timeout of 5000ms exceeded"
+    );
+  });
+
+  it.each([
+    ["an empty body", {}],
+    ["no ETH entry", { data: [] }],
+    ["a per-symbol error", { data: [{ symbol: "ETH", prices: [], error: "Token not found" }] }],
+    ["no USD price", { data: [{ symbol: "ETH", prices: [{ currency: "eur", value: "2800" }], error: null }] }],
+    ["a non-numeric value", { data: [{ symbol: "ETH", prices: [{ currency: "usd", value: "abc" }], error: null }] }],
+    ["a zero value", { data: [{ symbol: "ETH", prices: [{ currency: "usd", value: "0" }], error: null }] }],
+  ])("ignores a malformed response with %s and keeps the cached price", async (_label, body) => {
+    store = { ethPrice: "2000", ethPriceLastUpdate: (Date.now() - SIX_MINUTES).toString() };
+    mockedGet.mockResolvedValueOnce({ data: body });
+
+    const result = await getEASFeeAmount(2);
+
+    expect(result).toEqual(parseEther((2 / 2000).toFixed(18)));
+    expect(store.ethPrice).toBe("2000");
+    expect(loggerSpy).toHaveBeenCalledWith(expect.stringMatching(/^ETH PRICE ERROR: Failed to get ETH price, Error: /));
+  });
+
+  it("throws a 500 ApiError, not a TypeError, when the fetch fails and nothing is cached", async () => {
+    mockedGet.mockRejectedValueOnce({ isAxiosError: true, message: "fail", response: { status: 401 } });
+
+    const error = await getEASFeeAmount(2).catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(serverUtils.ApiError);
+    expect((error as InstanceType<typeof serverUtils.ApiError>).statusCode).toBe(500);
+    expect(loggerSpy).toHaveBeenCalledWith("ETH PRICE ERROR: No ETH price available to compute the EAS fee");
+  });
+
+  it("throws a 500 ApiError when ALCHEMY_API_KEY is missing and nothing is cached", async () => {
+    delete process.env.ALCHEMY_API_KEY;
+
+    await expect(getEASFeeAmount(2)).rejects.toBeInstanceOf(serverUtils.ApiError);
+    expect(mockedGet).not.toHaveBeenCalled();
+    expect(loggerSpy).toHaveBeenCalledWith(
+      "ETH PRICE ERROR: Failed to get ETH price, Error: ALCHEMY_API_KEY is not configured"
+    );
+  });
+
+  it("logs Redis errors when caching the price fails, and still uses the previously cached price", async () => {
+    store = { ethPrice: "2000", ethPriceLastUpdate: (Date.now() - SIX_MINUTES).toString() };
+    mockedGet.mockResolvedValueOnce(alchemyResponse("3000"));
+    jest.spyOn(PassportCache.prototype, "set").mockRejectedValueOnce(new Error("Failed to store in cache"));
+
+    const result = await getEASFeeAmount(2);
+
+    expect(result).toEqual(parseEther((2 / 2000).toFixed(18)));
+    expect(loggerSpy).toHaveBeenCalledWith(
+      "REDIS CONNECTION ERROR: Failed to cache ETH price, Error: Failed to store in cache"
+    );
   });
 });
