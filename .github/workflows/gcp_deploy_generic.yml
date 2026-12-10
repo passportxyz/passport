@@ -6,13 +6,19 @@ name: Library - Deploy to GCP
 # it only for production and only when the repository variable
 # GCP_DEPLOY_ENABLED is "true", so with the variable unset a release is AWS-only.
 #
-# Needs CORE_INFRA_DISPATCH_TOKEN: a token for core-infra only, with Actions
-# read and write (and the Metadata read that comes with it). Store it only as a
-# secret of the gcp-release environment, never as a repository secret, and
-# limit that environment's deployment branches to main, so a workflow run from
-# any other branch cannot read it. Create the environment before the first run:
-# GitHub creates a missing one on use, unprotected. Callers pass the secret by
-# name; the environment's value takes precedence over anything they pass.
+# Needs a GitHub App installed on passportxyz/core-infra only, with Actions read
+# and write (and the Metadata read that comes with it) and nothing else. Each
+# step that dispatches mints its own token from it, as an installation token
+# lasts an hour. Store the app's ID (or Client ID) as the variable
+# COREINFRAAPP_ID and its private key as the secret COREINFRAAPPPRIVATEKEY,
+# both only in the gcp-release environment, never at repository level, and limit
+# that environment's deployment branches to main, so a workflow run from any
+# other branch cannot mint a token. Create the environment before the first run:
+# GitHub creates a missing one on use, unprotected. Callers pass the key by name,
+# as an environment secret a caller does not pass resolves empty here; the
+# environment's value takes precedence over anything they pass.
+# The two names are spelled exactly as they exist in the environment, without
+# the usual underscores. Renaming the secret means re-entering the private key.
 
 on:
   workflow_call:
@@ -34,7 +40,7 @@ on:
         type: boolean
         default: false
     secrets:
-      CORE_INFRA_DISPATCH_TOKEN:
+      COREINFRAAPPPRIVATEKEY:
         required: false
 
 permissions:
@@ -79,10 +85,19 @@ jobs:
           path: src
           sparse-checkout: infra/scripts
           persist-credentials: false
+      - name: Mint a core-infra token
+        id: build-token
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.COREINFRAAPP_ID }}
+          private-key: ${{ secrets.COREINFRAAPPPRIVATEKEY }}
+          owner: passportxyz
+          repositories: core-infra
+          permission-actions: write
       - name: Build images
         id: build
         env:
-          GH_TOKEN: ${{ secrets.CORE_INFRA_DISPATCH_TOKEN }}
+          GH_TOKEN: ${{ steps.build-token.outputs.token }}
         run: |
           s=.github/scripts/core-infra.sh
           services=(iam embed)
@@ -111,9 +126,18 @@ jobs:
             images=$(jq -c --arg k "$job" --arg v "$digest" '. + {($k): $v}' <<<"$images")
           done
           echo "jobs=$images" >> "$GITHUB_OUTPUT"
+      - name: Mint a core-infra token
+        id: deploy-token
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.COREINFRAAPP_ID }}
+          private-key: ${{ secrets.COREINFRAAPPPRIVATEKEY }}
+          owner: passportxyz
+          repositories: core-infra
+          permission-actions: write
       - name: Deploy service stacks
         env:
-          GH_TOKEN: ${{ secrets.CORE_INFRA_DISPATCH_TOKEN }}
+          GH_TOKEN: ${{ steps.deploy-token.outputs.token }}
           IAM_IMAGE: ${{ steps.build.outputs.iam }}
           EMBED_IMAGE: ${{ steps.build.outputs.embed }}
           JOB_IMAGES: ${{ steps.build.outputs.jobs }}
@@ -151,9 +175,18 @@ jobs:
         with:
           sparse-checkout: .github/scripts
           persist-credentials: false
+      - name: Mint a core-infra token
+        id: sites-token
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.COREINFRAAPP_ID }}
+          private-key: ${{ secrets.COREINFRAAPPPRIVATEKEY }}
+          owner: passportxyz
+          repositories: core-infra
+          permission-actions: write
       - name: Publish sites
         env:
-          GH_TOKEN: ${{ secrets.CORE_INFRA_DISPATCH_TOKEN }}
+          GH_TOKEN: ${{ steps.sites-token.outputs.token }}
         run: |
           s=.github/scripts/core-infra.sh
           sites=()
