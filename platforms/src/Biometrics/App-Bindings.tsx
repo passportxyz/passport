@@ -1,14 +1,14 @@
 import React from "react";
 import { PlatformOptions } from "../types.js";
 import { BaseHumanIDPlatform } from "../HumanID/shared/BaseHumanIDPlatform.js";
-import { getBiometricsSBTByAddress } from "@holonym-foundation/human-id-sdk";
+import { verificationReader } from "../HumanID/shared/optimismVerification.js";
 import { BIOMETRICS_CREDENTIAL_TYPE } from "./constants.js";
 
 export class BiometricsPlatform extends BaseHumanIDPlatform {
   platformId = "Biometrics";
   path = "Biometrics";
   credentialType = BIOMETRICS_CREDENTIAL_TYPE;
-  sbtFetcher = getBiometricsSBTByAddress;
+  sbtFetcher = verificationReader("biometrics");
 
   banner = {
     content: (

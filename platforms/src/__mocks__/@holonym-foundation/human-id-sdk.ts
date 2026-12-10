@@ -121,3 +121,14 @@ export default {
   uncheckedGetMinimalPhoneSBTByAddress,
   uncheckedGetMinimalKycSBTByAddress,
 };
+
+export const getOptimismVerification = jest.fn(async (type: string, address: string) => {
+  switch (type) {
+    case "kyc": return getKycSBTByAddress(address);
+    case "phone": return getPhoneSBTByAddress(address);
+    case "zkPassport": return getZkPassportSBTByAddress(address);
+    default: return null;
+  }
+});
+
+export class InvalidHumanIdAttestationError extends Error {}

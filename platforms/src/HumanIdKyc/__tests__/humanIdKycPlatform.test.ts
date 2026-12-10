@@ -11,8 +11,8 @@ jest.mock("@holonym-foundation/human-id-sdk", () => ({
     privateRequestSBT: mockPrivateRequestSBT,
   })),
   setOptimismRpcUrl: jest.fn(),
-  getKycSBTByAddress: jest.fn().mockRejectedValue(new Error("SBT not found")),
-  getZkPassportSBTByAddress: jest.fn().mockRejectedValue(new Error("SBT not found")),
+  InvalidHumanIdAttestationError: class extends Error {},
+  getOptimismVerification: jest.fn().mockResolvedValue(null),
 }));
 
 // Block the off-chain attestation HTTP call by faking a 404.

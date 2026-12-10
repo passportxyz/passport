@@ -1,5 +1,5 @@
 import React from "react";
-import { AppContext, PlatformOptions, ProviderPayload } from "../../types.js";
+import { AppContext, PlatformOptions, ProviderBackendError, ProviderPayload } from "../../types.js";
 import { Platform } from "../../utils/platform.js";
 import { CredentialType, setOptimismRpcUrl, HubV3SBT, SignProtocolAttestation } from "@holonym-foundation/human-id-sdk";
 import type { KycOptions, CleanHandsOptions } from "@holonym-foundation/human-id-interface-core";
@@ -33,12 +33,13 @@ export abstract class BaseHumanIDPlatform extends Platform {
 
     // SBT path — try every configured SBT fetcher (KYC, Phone, Biometrics, ZK Passport).
     const sbtFetchers = this.sbtFetchers ?? (this.sbtFetcher ? [this.sbtFetcher] : []);
+    let lookupError: ProviderBackendError | undefined;
     for (const fetcher of sbtFetchers) {
       try {
         const sbt = await fetcher(address);
         if (validateSbt(sbt).valid) return true;
-      } catch {
-        // try next fetcher
+      } catch (error) {
+        if (error instanceof ProviderBackendError) lookupError = error;
       }
     }
 
@@ -65,17 +66,13 @@ export abstract class BaseHumanIDPlatform extends Platform {
       throw new Error("Platform must define an SBT fetcher, an attestation fetcher, or an off-chain attestation check");
     }
 
+    if (lookupError) throw lookupError;
     return false;
   }
 
   async hasExistingCredential(address: string): Promise<boolean> {
     const rpcUrl = process.env.NEXT_PUBLIC_PASSPORT_OP_RPC_URL;
-    if (!rpcUrl) {
-      console.warn("Optimism RPC URL not configured for frontend credential check");
-      return false;
-    }
-
-    setOptimismRpcUrl(rpcUrl);
+    if (rpcUrl) setOptimismRpcUrl(rpcUrl);
 
     return this.credentialChecker(address);
   }

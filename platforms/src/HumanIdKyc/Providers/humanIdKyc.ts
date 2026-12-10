@@ -4,7 +4,7 @@ import {
   CredentialSourceResult,
   sbtSource,
 } from "../../HumanID/shared/BaseHumanIdProvider.js";
-import { getKycSBTByAddress, getZkPassportSBTByAddress } from "@holonym-foundation/human-id-sdk";
+import { verificationReader } from "../../HumanID/shared/optimismVerification.js";
 import { getZkPassportFreeOffChainAttestation, validateOffChainAttestation } from "../../HumanID/shared/utils.js";
 import { KYC_CREDENTIAL_TYPE } from "../constants.js";
 
@@ -45,8 +45,8 @@ export class HumanIdKycProvider extends BaseHumanIdProvider {
 
   protected sources(): CredentialSource[] {
     return [
-      sbtSource(getKycSBTByAddress),
-      sbtSource(getZkPassportSBTByAddress, { sbtType: "zk-passport-onchain" }),
+      sbtSource(verificationReader("kyc")),
+      sbtSource(verificationReader("zkPassport"), { sbtType: "zk-passport-onchain" }),
       zkPassportOffChainSource,
     ];
   }

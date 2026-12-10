@@ -2,20 +2,20 @@
 import { RequestPayload } from "@gitcoin/passport-types";
 import axios from "axios";
 import { HumanIdKycProvider } from "../Providers/humanIdKyc.js";
-import { getKycSBTByAddress, getZkPassportSBTByAddress, setOptimismRpcUrl } from "@holonym-foundation/human-id-sdk";
+import { getOptimismVerification, setOptimismRpcUrl } from "@holonym-foundation/human-id-sdk";
 
 // Mock the SDK
 jest.mock("@holonym-foundation/human-id-sdk", () => ({
-  getKycSBTByAddress: jest.fn(),
-  getZkPassportSBTByAddress: jest.fn(),
+  InvalidHumanIdAttestationError: class extends Error {},
+  getOptimismVerification: jest.fn(),
   setOptimismRpcUrl: jest.fn(),
 }));
 
 // Mock axios for the off-chain attestation HTTP call
 jest.mock("axios");
 
-const mockedGetKycSBT = getKycSBTByAddress as jest.MockedFunction<typeof getKycSBTByAddress>;
-const mockedGetZkpSBT = getZkPassportSBTByAddress as jest.MockedFunction<typeof getZkPassportSBTByAddress>;
+const mockedGetKycSBT = jest.fn();
+const mockedGetZkpSBT = jest.fn();
 const mockedSetRpcUrl = setOptimismRpcUrl as jest.MockedFunction<typeof setOptimismRpcUrl>;
 const mockedAxiosGet = axios.get as jest.MockedFunction<typeof axios.get>;
 
@@ -46,6 +46,9 @@ describe("HumanIdKycProvider (Government ID, multi-source)", () => {
 
   beforeEach(() => {
     jest.resetAllMocks();
+    jest.mocked(getOptimismVerification).mockImplementation((type, address) =>
+      type === "kyc" ? mockedGetKycSBT(address) : mockedGetZkpSBT(address)
+    );
     originalEnv = process.env;
     process.env = { ...originalEnv, OPTIMISM_RPC_URL: "https://test-rpc.optimism.io" };
   });
@@ -56,7 +59,7 @@ describe("HumanIdKycProvider (Government ID, multi-source)", () => {
 
   it("returns valid when only the regular KYC SBT exists", async () => {
     mockedGetKycSBT.mockReturnValueOnce(validSbt("11111"));
-    mockedGetZkpSBT.mockRejectedValueOnce(new Error("SBT not found"));
+    mockedGetZkpSBT.mockResolvedValueOnce(null);
     mockedAxiosGet.mockResolvedValueOnce(offChainNotFound());
 
     const result = await new HumanIdKycProvider().verify({ address: MOCK_ADDRESS } as RequestPayload);
@@ -71,7 +74,7 @@ describe("HumanIdKycProvider (Government ID, multi-source)", () => {
   });
 
   it("returns valid when only the paid ZK Passport SBT exists", async () => {
-    mockedGetKycSBT.mockRejectedValueOnce(new Error("SBT not found"));
+    mockedGetKycSBT.mockResolvedValueOnce(null);
     mockedGetZkpSBT.mockReturnValueOnce(validSbt("22222"));
 
     const result = await new HumanIdKycProvider().verify({ address: MOCK_ADDRESS } as RequestPayload);
@@ -83,8 +86,8 @@ describe("HumanIdKycProvider (Government ID, multi-source)", () => {
   });
 
   it("returns valid with off-chain attestation only, with expiresInSeconds clamped to attestation TTL", async () => {
-    mockedGetKycSBT.mockRejectedValueOnce(new Error("SBT not found"));
-    mockedGetZkpSBT.mockRejectedValueOnce(new Error("SBT not found"));
+    mockedGetKycSBT.mockResolvedValueOnce(null);
+    mockedGetZkpSBT.mockResolvedValueOnce(null);
     // 1 day from now
     const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
     mockedAxiosGet.mockResolvedValueOnce(offChainResponse(expiresAt, "uid-1day"));
@@ -99,8 +102,8 @@ describe("HumanIdKycProvider (Government ID, multi-source)", () => {
   });
 
   it("off-chain attestation valid 6 days in returns ~1 day expiry", async () => {
-    mockedGetKycSBT.mockRejectedValueOnce(new Error("SBT not found"));
-    mockedGetZkpSBT.mockRejectedValueOnce(new Error("SBT not found"));
+    mockedGetKycSBT.mockResolvedValueOnce(null);
+    mockedGetZkpSBT.mockResolvedValueOnce(null);
     // issued 6 days ago, expires in 1 day
     const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
     mockedAxiosGet.mockResolvedValueOnce(offChainResponse(expiresAt));
@@ -128,8 +131,8 @@ describe("HumanIdKycProvider (Government ID, multi-source)", () => {
   });
 
   it("returns invalid when no source has a valid credential", async () => {
-    mockedGetKycSBT.mockRejectedValueOnce(new Error("SBT not found"));
-    mockedGetZkpSBT.mockRejectedValueOnce(new Error("SBT not found"));
+    mockedGetKycSBT.mockResolvedValueOnce(null);
+    mockedGetZkpSBT.mockResolvedValueOnce(null);
     mockedAxiosGet.mockResolvedValueOnce(offChainNotFound());
 
     const result = await new HumanIdKycProvider().verify({ address: MOCK_ADDRESS } as RequestPayload);
@@ -139,8 +142,8 @@ describe("HumanIdKycProvider (Government ID, multi-source)", () => {
   });
 
   it("treats an expired off-chain attestation as invalid", async () => {
-    mockedGetKycSBT.mockRejectedValueOnce(new Error("SBT not found"));
-    mockedGetZkpSBT.mockRejectedValueOnce(new Error("SBT not found"));
+    mockedGetKycSBT.mockResolvedValueOnce(null);
+    mockedGetZkpSBT.mockResolvedValueOnce(null);
     // Already expired
     mockedAxiosGet.mockResolvedValueOnce(offChainResponse(new Date(Date.now() - 60_000)));
 

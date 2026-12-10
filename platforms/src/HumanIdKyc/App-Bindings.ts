@@ -1,7 +1,7 @@
 import React from "react";
 import { PlatformOptions } from "../types.js";
 import { BaseHumanIDPlatform } from "../HumanID/shared/BaseHumanIDPlatform.js";
-import { getKycSBTByAddress, getZkPassportSBTByAddress } from "@holonym-foundation/human-id-sdk";
+import { verificationReader } from "../HumanID/shared/optimismVerification.js";
 import { getZkPassportFreeOffChainAttestation, validateOffChainAttestation } from "../HumanID/shared/utils.js";
 import { KYC_CREDENTIAL_TYPE, KYC_OPTIONS } from "./constants.js";
 
@@ -12,7 +12,7 @@ export class HumanIdKycPlatform extends BaseHumanIDPlatform {
 
   // Multi-source: any of three Human ID issuance paths counts as a valid Government ID
   // credential. Order matches the backend provider in HumanIdKyc/Providers/humanIdKyc.ts.
-  sbtFetchers = [getKycSBTByAddress, getZkPassportSBTByAddress];
+  sbtFetchers = [verificationReader("kyc"), verificationReader("zkPassport")];
 
   hasValidOffChainAttestation = async (address: string): Promise<boolean> => {
     const attestation = await getZkPassportFreeOffChainAttestation(address);

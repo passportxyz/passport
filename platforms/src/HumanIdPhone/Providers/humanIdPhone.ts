@@ -1,9 +1,9 @@
 import { BaseHumanIdProvider } from "../../HumanID/shared/BaseHumanIdProvider.js";
-import { getPhoneSBTByAddress } from "@holonym-foundation/human-id-sdk";
+import { verificationReader } from "../../HumanID/shared/optimismVerification.js";
 import { PHONE_CREDENTIAL_TYPE } from "../constants.js";
 
 export class HumanIdPhoneProvider extends BaseHumanIdProvider {
   type = "HolonymPhone";
-  sbtFetcher = getPhoneSBTByAddress;
+  sbtFetcher = verificationReader("phone");
   credentialType = PHONE_CREDENTIAL_TYPE;
 }

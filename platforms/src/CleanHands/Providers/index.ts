@@ -3,6 +3,8 @@ import { Provider, ProviderInternalVerificationError, ProviderOptions } from "..
 import { getCleanHandsSPAttestationByAddress } from "@holonym-foundation/human-id-sdk";
 import { isHexString, validateAttestation } from "../../HumanID/shared/utils.js";
 
+import { PASSPORT_ACTION_ID } from "../constants.js";
+
 export class CleanHandsProvider implements Provider {
   type = "CleanHands";
 
@@ -10,7 +12,7 @@ export class CleanHandsProvider implements Provider {
 
   async getAttestation(address: `0x${string}`) {
     try {
-      return await getCleanHandsSPAttestationByAddress(address);
+      return await getCleanHandsSPAttestationByAddress(address, PASSPORT_ACTION_ID);
     } catch (e) {
       throw new ProviderInternalVerificationError(e.message);
     }

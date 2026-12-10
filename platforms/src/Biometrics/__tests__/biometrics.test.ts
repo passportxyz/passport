@@ -1,15 +1,16 @@
 // ---- Test subject
 import { RequestPayload } from "@gitcoin/passport-types";
 import { BiometricsProvider } from "../Providers/Biometrics.js";
-import { getBiometricsSBTByAddress, setOptimismRpcUrl } from "@holonym-foundation/human-id-sdk";
+import { getOptimismVerification, setOptimismRpcUrl } from "@holonym-foundation/human-id-sdk";
 
 // Mock the SDK
 jest.mock("@holonym-foundation/human-id-sdk", () => ({
-  getBiometricsSBTByAddress: jest.fn(),
+  InvalidHumanIdAttestationError: class extends Error {},
+  getOptimismVerification: jest.fn(),
   setOptimismRpcUrl: jest.fn(),
 }));
 
-const mockedGetSBT = getBiometricsSBTByAddress as jest.MockedFunction<typeof getBiometricsSBTByAddress>;
+const mockedGetSBT = getOptimismVerification as jest.MockedFunction<typeof getOptimismVerification>;
 const mockedSetRpcUrl = setOptimismRpcUrl as jest.MockedFunction<typeof setOptimismRpcUrl>;
 
 const MOCK_ADDRESS = "0xb4b6f1c68be31841b52f4015a31d1f38b99cdb71";
@@ -48,7 +49,7 @@ describe("Attempt verification", function () {
     } as RequestPayload);
 
     expect(mockedSetRpcUrl).toHaveBeenCalledWith("https://test-rpc.optimism.io");
-    expect(mockedGetSBT).toHaveBeenCalledWith(MOCK_ADDRESS);
+    expect(mockedGetSBT).toHaveBeenCalledWith("biometrics", MOCK_ADDRESS);
     expect(verifiedPayload).toEqual({
       valid: true,
       record: {
@@ -117,19 +118,16 @@ describe("Attempt verification", function () {
     expect(verifiedPayload.errors).toEqual(["biometrics Invalid SBT public values"]);
   });
 
-  it("should throw error when Optimism RPC URL is not configured", async () => {
+  it("accepts a valid attestation without a legacy Hub RPC URL", async () => {
     delete process.env.OPTIMISM_RPC_URL;
-
-    const biometrics = new BiometricsProvider();
-
-    await expect(
-      biometrics.verify({
-        address: MOCK_ADDRESS,
-      } as RequestPayload)
-    ).rejects.toThrow("Optimism RPC URL not configured");
-
+    mockedGetSBT.mockResolvedValueOnce({
+      expiry: BigInt(Math.floor(Date.now() / 1000) + 3600),
+      publicValues: [1n, 2n, 3n, 4n, 5n],
+      revoked: false,
+    });
+    const result = await new BiometricsProvider().verify({address: MOCK_ADDRESS} as RequestPayload);
+    expect(result.record).toEqual({nullifier: "4"});
     expect(mockedSetRpcUrl).not.toHaveBeenCalled();
-    expect(mockedGetSBT).not.toHaveBeenCalled();
   });
 
   it("should throw error for invalid address format", async () => {
@@ -148,12 +146,6 @@ describe("Attempt verification", function () {
     mockedGetSBT.mockRejectedValueOnce(new Error("Network error"));
 
     const biometrics = new BiometricsProvider();
-    const verifiedPayload = await biometrics.verify({
-      address: MOCK_ADDRESS,
-    } as RequestPayload);
-
-    // SDK errors surface as the source error, prefixed with the credential type.
-    expect(verifiedPayload.valid).toBe(false);
-    expect(verifiedPayload.errors).toEqual(["biometrics Network error"]);
+    await expect(biometrics.verify({ address: MOCK_ADDRESS } as RequestPayload)).rejects.toThrow("Network error");
   });
 });

@@ -1,14 +1,14 @@
 import React from "react";
 import { PlatformOptions } from "../types.js";
 import { BaseHumanIDPlatform } from "../HumanID/shared/BaseHumanIDPlatform.js";
-import { getPhoneSBTByAddress } from "@holonym-foundation/human-id-sdk";
+import { verificationReader } from "../HumanID/shared/optimismVerification.js";
 import { PHONE_CREDENTIAL_TYPE } from "./constants.js";
 
 export class HumanIdPhonePlatform extends BaseHumanIDPlatform {
   platformId = "HumanIdPhone";
   path = "HumanIdPhone";
   credentialType = PHONE_CREDENTIAL_TYPE;
-  sbtFetcher = getPhoneSBTByAddress;
+  sbtFetcher = verificationReader("phone");
 
   constructor(options: PlatformOptions) {
     super(options);

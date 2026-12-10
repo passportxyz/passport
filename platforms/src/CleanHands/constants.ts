@@ -10,3 +10,6 @@ export const CLEAN_HANDS_OPTIONS: CleanHandsOptions = {
   regularKYC: true,
   zkPassport: true,
 };
+
+// A credential produces a different nullifier for each action. Passport uses the default Human ID action.
+export const PASSPORT_ACTION_ID = 123456789n;

@@ -1,5 +1,5 @@
 import type { RequestPayload, VerifiedPayload } from "@gitcoin/passport-types";
-import { Provider, ProviderOptions, ProviderInternalVerificationError } from "../../types.js";
+import { Provider, ProviderOptions, ProviderBackendError, ProviderInternalVerificationError } from "../../types.js";
 import { setOptimismRpcUrl, HubV3SBT } from "@holonym-foundation/human-id-sdk";
 import { validateSbt, isAddress } from "./utils.js";
 
@@ -29,6 +29,7 @@ export function sbtSource(
     try {
       sbt = await fetcher(address);
     } catch (e) {
+      if (e instanceof ProviderBackendError) throw e;
       // SDK throws when the SBT is not found; treat as a missing credential, not a hard error.
       return { valid: false, error: e instanceof Error ? e.message : "SBT lookup failed" };
     }
@@ -70,10 +71,7 @@ export abstract class BaseHumanIdProvider implements Provider {
 
   async verify(payload: RequestPayload): Promise<VerifiedPayload> {
     const rpcUrl = process.env.OPTIMISM_RPC_URL;
-    if (!rpcUrl) {
-      throw new ProviderInternalVerificationError("Optimism RPC URL not configured");
-    }
-    setOptimismRpcUrl(rpcUrl);
+    if (rpcUrl) setOptimismRpcUrl(rpcUrl);
 
     if (!isAddress(payload.address)) {
       throw new ProviderInternalVerificationError("Invalid address format");
@@ -81,8 +79,16 @@ export abstract class BaseHumanIdProvider implements Provider {
 
     const sources = this.sources();
     const errors: string[] = [];
+    let lookupError: ProviderBackendError | undefined;
     for (const source of sources) {
-      const result = await source(payload.address);
+      let result: CredentialSourceResult;
+      try {
+        result = await source(payload.address);
+      } catch (error) {
+        if (!(error instanceof ProviderBackendError)) throw error;
+        lookupError = error;
+        continue;
+      }
       if (result.valid) {
         return {
           valid: true,
@@ -94,6 +100,7 @@ export abstract class BaseHumanIdProvider implements Provider {
       errors.push((result as { valid: false; error: string }).error);
     }
 
+    if (lookupError) throw lookupError;
     return {
       valid: false,
       errors: [`${this.credentialType} ${errors.join("; ")}`],

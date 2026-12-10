@@ -38,7 +38,7 @@ describe("CleanHandsProvider", function () {
     const result: VerifiedPayload = await provider.verify(mockPayload);
 
     expect(mockedGetAttestation).toHaveBeenCalledTimes(1);
-    expect(mockedGetAttestation).toHaveBeenCalledWith(mockPayload.address);
+    expect(mockedGetAttestation).toHaveBeenCalledWith(mockPayload.address, 123456789n);
     expect(result).toEqual({
       valid: true,
       record: { id: mockIndexingValue },
@@ -56,7 +56,7 @@ describe("CleanHandsProvider", function () {
     const result: VerifiedPayload = await provider.verify(mockPayload);
 
     expect(mockedGetAttestation).toHaveBeenCalledTimes(1);
-    expect(mockedGetAttestation).toHaveBeenCalledWith(mockPayload.address);
+    expect(mockedGetAttestation).toHaveBeenCalledWith(mockPayload.address, 123456789n);
     expect(result.valid).toBe(false);
     expect(result.errors).toEqual(["Clean Hands Invalid attestation - missing indexingValue"]);
   });
@@ -68,7 +68,7 @@ describe("CleanHandsProvider", function () {
     const result: VerifiedPayload = await provider.verify(mockPayload);
 
     expect(mockedGetAttestation).toHaveBeenCalledTimes(1);
-    expect(mockedGetAttestation).toHaveBeenCalledWith(mockPayload.address);
+    expect(mockedGetAttestation).toHaveBeenCalledWith(mockPayload.address, 123456789n);
     expect(result.valid).toBe(false);
     expect(result.errors).toEqual(["Clean Hands Attestation not found"]);
   });
@@ -102,7 +102,7 @@ describe("CleanHandsProvider", function () {
     const result: VerifiedPayload = await provider.verify(mockPayload);
 
     expect(mockedGetAttestation).toHaveBeenCalledTimes(1);
-    expect(mockedGetAttestation).toHaveBeenCalledWith(mockPayload.address);
+    expect(mockedGetAttestation).toHaveBeenCalledWith(mockPayload.address, 123456789n);
     expect(result.valid).toBe(false);
     expect(result.errors).toEqual(["Clean Hands Invalid attestation - missing indexingValue"]);
   });
@@ -115,6 +115,6 @@ describe("CleanHandsProvider", function () {
 
     await expect(provider.verify(mockPayload)).rejects.toThrow(errorMessage);
     expect(mockedGetAttestation).toHaveBeenCalledTimes(1);
-    expect(mockedGetAttestation).toHaveBeenCalledWith(mockPayload.address);
+    expect(mockedGetAttestation).toHaveBeenCalledWith(mockPayload.address, 123456789n);
   });
 });

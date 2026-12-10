@@ -2,14 +2,14 @@
 import React from "react";
 import { BaseHumanIDPlatform } from "../HumanID/shared/BaseHumanIDPlatform.js";
 import { getCleanHandsSPAttestationByAddress } from "@holonym-foundation/human-id-sdk";
-import { CLEAN_HANDS_CREDENTIAL_TYPE, CLEAN_HANDS_OPTIONS } from "./constants.js";
+import { CLEAN_HANDS_CREDENTIAL_TYPE, CLEAN_HANDS_OPTIONS, PASSPORT_ACTION_ID } from "./constants.js";
 import { Hyperlink } from "../utils/Hyperlink.js";
 
 export class CleanHandsPlatform extends BaseHumanIDPlatform {
   platformId = "CleanHands";
   path = "CleanHands";
   credentialType = CLEAN_HANDS_CREDENTIAL_TYPE;
-  attestationFetcher = getCleanHandsSPAttestationByAddress; // Note: attestation, not SBT
+  attestationFetcher = (address: `0x${string}`) => getCleanHandsSPAttestationByAddress(address, PASSPORT_ACTION_ID);
 
   cleanHandsOptions = CLEAN_HANDS_OPTIONS;
 
