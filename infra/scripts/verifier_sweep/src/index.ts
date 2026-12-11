@@ -22,10 +22,22 @@ const processAllChains = async (
   }
 };
 
+// CONFIG_SOURCE picks where the secrets come from: "secretsmanager" (the
+// default, as the Lambda has always run) or "env" (set by the container job
+// entrypoint). SECRETS_ARN never decides it: a job's environment may carry
+// the ARN too, and the job must not read AWS.
+const configFromEnv = (useEnv: boolean): boolean => {
+  const source = process.env.CONFIG_SOURCE || "secretsmanager";
+  if (source !== "env" && source !== "secretsmanager") {
+    throw new SweeperError(`CONFIG_SOURCE must be "env" or "secretsmanager", not "${source}"`);
+  }
+  return useEnv || source === "env";
+};
+
 // Local/CLI handler that takes a boolean parameter
 export const runSweeper = async (useEnv: boolean = false): Promise<{ statusCode: number; body: string }> => {
   try {
-    const config = await (useEnv ? loadConfigFromEnv() : loadConfigFromAWS());
+    const config = await (configFromEnv(useEnv) ? loadConfigFromEnv() : loadConfigFromAWS());
     console.log(
       "=====Environment=====\n",
       JSON.stringify(

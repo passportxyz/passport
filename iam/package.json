@@ -41,7 +41,6 @@
     "google-auth-library": "^7.14.1",
     "jsonwebtoken": "^9.0.2",
     "luxon": "^2.4.0",
-    "moralis": "^2.24.2",
     "multiformats": "^9.9.0",
     "pino": "^9.6.0",
     "twitter-api-v2": "^1.15.1",

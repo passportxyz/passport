@@ -13,7 +13,9 @@ jest.mock("axios");
 
 describe("generateScoreAttestationRequest", () => {
   const recipient = "0x123";
-  const now = new Date();
+  // generateScoreAttestationRequest reads the clock for expirationTime, so the
+  // clock is frozen: a real one can tick past a second between here and the call.
+  const now = new Date("2026-01-01T00:00:00.000Z");
   const expiration = new Date(now.getTime() + 90 * 24 * 60 * 60 * 1000);
   const defaultRequestData = {
     recipient: "0x123",
@@ -24,6 +26,7 @@ describe("generateScoreAttestationRequest", () => {
   };
 
   beforeAll(() => {
+    jest.useFakeTimers({ now });
     (axios.get as jest.Mock).mockImplementation(() => {
       return Promise.resolve({
         data: {
@@ -49,6 +52,10 @@ describe("generateScoreAttestationRequest", () => {
         },
       });
     });
+  });
+
+  afterAll(() => {
+    jest.useRealTimers();
   });
 
   it("should return formatted score v2 request", async () => {

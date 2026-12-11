@@ -183,3 +183,15 @@ jobs:
           pulumi_command: up
           OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
           CLOUDFLARE_API_TOKEN: ${{ env.CLOUDFLARE_API_TOKEN }}
+
+  # The services only, as on AWS; GCP_DEPLOY_ENABLED unset keeps it AWS-only.
+  deploy_gcp:
+    name: Deploy to GCP
+    needs: [deploy_backends]
+    if: ${{ inputs.environment == 'production' && vars.GCP_DEPLOY_ENABLED == 'true' }}
+    uses: ./.github/workflows/gcp_deploy_generic.yml
+    secrets:
+      COREINFRAAPPPRIVATEKEY: ${{ secrets.COREINFRAAPPPRIVATEKEY }}
+    with:
+      refspec: ${{ inputs.refspec }}
+      backends: true

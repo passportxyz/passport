@@ -583,14 +583,21 @@ const serviceRecordXyz = new aws.route53.Record("passport-xyz-record", {
 
 const cloudflareIamRecord =
   stack === "production"
-    ? new cloudflare.Record(`iam-passport-xyz-record`, {
-        name: `iam`,
-        zoneId: cloudflareZoneId,
-        type: "CNAME",
-        value: albDnsName,
-        allowOverwrite: true,
-        comment: `Points to IAM service running on AWS ECS task`,
-      })
+    ? new cloudflare.Record(
+        `iam-passport-xyz-record`,
+        {
+          name: `iam`,
+          zoneId: cloudflareZoneId,
+          type: "CNAME",
+          value: albDnsName,
+          allowOverwrite: true,
+          comment: `Points to IAM service running on AWS ECS task`,
+        },
+        // Edited by hand in Cloudflare since the move to Google Cloud. These options keep
+        // Pulumi from ever changing it or, once the resource leaves the code, deleting it.
+        // Remove it from the code only after this has been deployed to production.
+        { retainOnDelete: true, ignoreChanges: ["*"] }
+      )
     : "";
 
 const gitcoinServiceRecord = new aws.route53.Record("passport-record", {

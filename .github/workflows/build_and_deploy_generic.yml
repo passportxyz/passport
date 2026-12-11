@@ -223,3 +223,18 @@ jobs:
       refspec: ${{ inputs.refspec }}
       environment: ${{ inputs.environment }}
     
+
+  # During the AWS/GCP overlap a production release also goes to GCP, after
+  # AWS has taken it; GCP_DEPLOY_ENABLED unset keeps the release AWS-only.
+  deploy_gcp:
+    name: Deploy to GCP
+    needs: [deploy_backends, push_app, push_embed]
+    if: ${{ inputs.environment == 'production' && vars.GCP_DEPLOY_ENABLED == 'true' }}
+    uses: ./.github/workflows/gcp_deploy_generic.yml
+    secrets:
+      COREINFRAAPPPRIVATEKEY: ${{ secrets.COREINFRAAPPPRIVATEKEY }}
+    with:
+      refspec: ${{ inputs.refspec }}
+      backends: true
+      app: true
+      embed_popup: true

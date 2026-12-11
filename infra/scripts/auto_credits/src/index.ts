@@ -1,3 +1,4 @@
+import { inspect } from "util";
 import { ethers } from "ethers";
 import { SecretsManagerClient, GetSecretValueCommand } from "@aws-sdk/client-secrets-manager";
 
@@ -92,12 +93,44 @@ export const requestCredits = async (
   };
 };
 
+// CONFIG_SOURCE picks where the key comes from: "secretsmanager" (the
+// default, as the Lambda has always run) or "env" (set by the container job
+// entrypoint). PASSPORT_VC_SECRETS_ARN never decides it: a job's environment
+// may carry the ARN too, and the job must not read AWS.
+export const configFromEnv = (useEnv: boolean): boolean => {
+  const source = process.env.CONFIG_SOURCE || "secretsmanager";
+  if (source !== "env" && source !== "secretsmanager") {
+    throw new AutoCreditsError(`CONFIG_SOURCE must be "env" or "secretsmanager", not "${source}"`);
+  }
+  return useEnv || source === "env";
+};
+
+// The RPC URL carries the provider's API key in its path or query, and may
+// carry credentials before the host; log only where it points.
+export const redactRpcUrl = (rpcUrl: string): string => {
+  try {
+    const url = new URL(rpcUrl);
+    return `${url.protocol}//${url.host}`;
+  } catch {
+    return "<unparseable>";
+  }
+};
+
+// Cuts every URL in the text down to its scheme and host.
+export const redactUrls = (text: string): string =>
+  text.replace(/[a-z][a-z0-9+.-]*:\/\/[^\s"'`<>]+/gi, (url) => redactRpcUrl(url));
+
+// ethers puts the request URL in a failed call's message and in nested
+// fields (info.requestUrl), so an error is logged only as redacted text.
+export const describeError = (error: unknown): string =>
+  redactUrls(inspect(error, { depth: 8, breakLength: Infinity }));
+
 // IMPORTANT: Do NOT wrap this function in try-catch. Errors must bubble up
 // so that Lambda fails and triggers the CloudWatch alarm for alerting.
 export const runAutoCredits = async (useEnv: boolean = false): Promise<{ statusCode: number; body: string }> => {
-  const config = await (useEnv ? loadConfigFromEnv() : loadConfigFromAWS());
+  const config = await (configFromEnv(useEnv) ? loadConfigFromEnv() : loadConfigFromAWS());
   console.log("=====Configuration=====");
-  console.log("RPC URL:", config.rpcUrl);
+  console.log("RPC URL:", redactRpcUrl(config.rpcUrl));
   console.log("=======================");
 
   const result = await requestCredits(config);

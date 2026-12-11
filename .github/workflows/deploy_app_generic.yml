@@ -67,3 +67,15 @@ jobs:
     with:
       refspec: ${{ needs.ref.outputs.refspec }}
       environment: ${{ github.event.inputs.environment || 'staging' }}
+
+  # GCP_DEPLOY_ENABLED unset keeps the production app on AWS only.
+  push-ui-gcp:
+    name: Publish UI to GCP
+    needs: [ref, push-ui]
+    if: ${{ github.event.inputs.environment == 'production' && vars.GCP_DEPLOY_ENABLED == 'true' }}
+    uses: ./.github/workflows/gcp_deploy_generic.yml
+    secrets:
+      COREINFRAAPPPRIVATEKEY: ${{ secrets.COREINFRAAPPPRIVATEKEY }}
+    with:
+      refspec: ${{ needs.ref.outputs.refspec }}
+      app: true
