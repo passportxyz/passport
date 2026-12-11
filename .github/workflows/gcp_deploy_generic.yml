@@ -49,6 +49,9 @@ permissions:
 jobs:
   ref:
     name: Resolve commit
+    # Status checks are explicit here and below: a caller may reach this
+    # workflow past skipped AWS jobs (AWS_DEPLOY_ENABLED unset).
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:
       # core-infra checks the commit out by ref, which needs the full SHA.
@@ -64,7 +67,7 @@ jobs:
 
   backends:
     name: GCP services
-    if: inputs.backends
+    if: ${{ !cancelled() && needs.ref.result == 'success' && inputs.backends }}
     needs: [ref]
     runs-on: ubuntu-latest
     environment: gcp-release

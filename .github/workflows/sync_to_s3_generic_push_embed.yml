@@ -18,6 +18,8 @@ permissions:
 
 jobs:
   build:
+    # Callers skip this too; the gate here keeps any new caller off AWS.
+    if: ${{ vars.AWS_DEPLOY_ENABLED == 'true' }}
     name: Push Embed to S3
     runs-on: ubuntu-latest
 
