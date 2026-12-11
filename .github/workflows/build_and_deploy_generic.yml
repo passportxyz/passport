@@ -20,9 +20,14 @@ permissions:
   id-token: write
   contents: read
 
+# Production runs on GCP. Every job that touches AWS (ECR, Pulumi, S3) runs only
+# while the repository variable AWS_DEPLOY_ENABLED is "true", so AWS can be
+# switched back on during the rollback hold without a code change. The approval
+# still gates the GCP deploy, and is skipped when nothing would deploy.
 jobs:
   docker_iam:
     name: Build and push IAM docker image
+    if: ${{ vars.AWS_DEPLOY_ENABLED == 'true' }}
     runs-on: ubuntu-latest
     steps:
       - name: Load secret
@@ -55,6 +60,7 @@ jobs:
 
   docker_embed:
     name: Build and push embed docker image
+    if: ${{ vars.AWS_DEPLOY_ENABLED == 'true' }}
     runs-on: ubuntu-latest
     steps:
       - name: Load secret
@@ -87,6 +93,7 @@ jobs:
 
   deploy_preview:
     name: Preview - Deploying AWS Infra
+    if: ${{ vars.AWS_DEPLOY_ENABLED == 'true' }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -151,6 +158,7 @@ jobs:
   deploy_confirm:
     name: Review Approval Pending
     needs: [docker_iam, docker_embed, deploy_preview, build_app, build_embed]
+    if: ${{ !cancelled() && !failure() && (vars.AWS_DEPLOY_ENABLED == 'true' || (inputs.environment == 'production' && vars.GCP_DEPLOY_ENABLED == 'true')) }}
     runs-on: ubuntu-latest
     environment: ${{ inputs.environment }}
     steps:
@@ -161,6 +169,7 @@ jobs:
   deploy_backends:
     name: Deploying AWS Infra
     needs: [docker_iam, docker_embed, deploy_preview, deploy_confirm]
+    if: ${{ vars.AWS_DEPLOY_ENABLED == 'true' }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -208,6 +217,7 @@ jobs:
   push_app:
     name: Push App to S3
     needs: [deploy_confirm, deploy_backends]
+    if: ${{ vars.AWS_DEPLOY_ENABLED == 'true' }}
     uses: ./.github/workflows/sync_to_s3_generic_push_app.yml
     secrets: inherit
     with:
@@ -217,19 +227,20 @@ jobs:
   push_embed:
     name: Push Embed to S3
     needs: [deploy_confirm, deploy_backends]
+    if: ${{ vars.AWS_DEPLOY_ENABLED == 'true' }}
     uses: ./.github/workflows/sync_to_s3_generic_push_embed.yml
     secrets: inherit
     with:
       refspec: ${{ inputs.refspec }}
       environment: ${{ inputs.environment }}
-    
 
-  # During the AWS/GCP overlap a production release also goes to GCP, after
-  # AWS has taken it; GCP_DEPLOY_ENABLED unset keeps the release AWS-only.
+
+  # A production release goes to GCP once approved, and after AWS when AWS is
+  # on; GCP_DEPLOY_ENABLED unset skips it.
   deploy_gcp:
     name: Deploy to GCP
-    needs: [deploy_backends, push_app, push_embed]
-    if: ${{ inputs.environment == 'production' && vars.GCP_DEPLOY_ENABLED == 'true' }}
+    needs: [deploy_confirm, deploy_backends, push_app, push_embed]
+    if: ${{ !cancelled() && !failure() && needs.deploy_confirm.result == 'success' && inputs.environment == 'production' && vars.GCP_DEPLOY_ENABLED == 'true' }}
     uses: ./.github/workflows/gcp_deploy_generic.yml
     secrets:
       COREINFRAAPPPRIVATEKEY: ${{ secrets.COREINFRAAPPPRIVATEKEY }}
@@ -238,3 +249,12 @@ jobs:
       backends: true
       app: true
       embed_popup: true
+
+  deploys-off:
+    name: Nothing deploys
+    if: ${{ vars.AWS_DEPLOY_ENABLED != 'true' && !(inputs.environment == 'production' && vars.GCP_DEPLOY_ENABLED == 'true') }}
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          ENVIRONMENT: ${{ inputs.environment }}
+        run: echo "::notice::Nothing deploys to $ENVIRONMENT. AWS deploys run only while the repository variable AWS_DEPLOY_ENABLED is 'true'; GCP deploys run only for production, while GCP_DEPLOY_ENABLED is 'true'."

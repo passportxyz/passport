@@ -84,9 +84,12 @@ jobs:
           commit: ${{ needs.ref.outputs.refspec }}
           draft: true
 
+  # Staging has no GCP deploy here, so with AWS_DEPLOY_ENABLED unset a release
+  # skips it and goes to the production approval, then GCP.
   deploy-api-staging:
     name: Deploy API to Staging
     needs: [ref, run-tests, create-draft-release] #, check-provider-bitmap]
+    if: ${{ vars.AWS_DEPLOY_ENABLED == 'true' }}
     uses: ./.github/workflows/build_and_deploy_generic.yml
     with:
       refspec: ${{ needs.ref.outputs.refspec }}
@@ -103,6 +106,7 @@ jobs:
         create-draft-release,
         deploy-api-staging,
       ]
+    if: ${{ !cancelled() && !failure() }}
     uses: ./.github/workflows/build_and_deploy_generic.yml
     with:
       refspec: ${{ needs.ref.outputs.refspec }}
@@ -120,6 +124,8 @@ jobs:
         deploy-api-staging,
         deploy-api-production,
       ]
+    # Publishes only once something deployed it: AWS, or GCP production.
+    if: ${{ !cancelled() && !failure() && needs.deploy-api-production.result == 'success' && (vars.AWS_DEPLOY_ENABLED == 'true' || vars.GCP_DEPLOY_ENABLED == 'true') }}
     permissions: write-all
     runs-on: ubuntu-latest
     steps:

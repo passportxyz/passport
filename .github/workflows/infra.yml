@@ -48,6 +48,8 @@ jobs:
   run_pulumi:
     name: Run Pulumi
     needs: [ref]
+    # AWS Pulumi runs only while AWS_DEPLOY_ENABLED is "true" (production runs on GCP).
+    if: ${{ vars.AWS_DEPLOY_ENABLED == 'true' }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -92,3 +94,10 @@ jobs:
           pulumi_diff: true
           OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
           CLOUDFLARE_API_TOKEN: ${{ env.CLOUDFLARE_API_TOKEN }}
+
+  aws-off:
+    name: AWS Pulumi is off
+    if: ${{ vars.AWS_DEPLOY_ENABLED != 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "::notice::Pulumi did not run. AWS Pulumi runs only while the repository variable AWS_DEPLOY_ENABLED is 'true'."

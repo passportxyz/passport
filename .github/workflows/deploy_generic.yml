@@ -19,9 +19,14 @@ permissions:
   id-token: write
   contents: read
 
+# Production runs on GCP. Every job that touches AWS (ECR, Pulumi) runs only
+# while the repository variable AWS_DEPLOY_ENABLED is "true", so AWS can be
+# switched back on during the rollback hold without a code change. The approval
+# still gates the GCP deploy, and is skipped when nothing would deploy.
 jobs:
   verify_image_ecr:
     name: Verify given image tag exists in ECR
+    if: ${{ vars.AWS_DEPLOY_ENABLED == 'true' }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -82,6 +87,7 @@ jobs:
   deploy_preview:
     name: Preview - Deploying AWS Infra
     needs: [verify_image_ecr]
+    if: ${{ vars.AWS_DEPLOY_ENABLED == 'true' }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -130,6 +136,7 @@ jobs:
   deploy_confirm:
     name: Review Approval Pending
     needs: [deploy_preview]
+    if: ${{ !cancelled() && !failure() && (vars.AWS_DEPLOY_ENABLED == 'true' || (inputs.environment == 'production' && vars.GCP_DEPLOY_ENABLED == 'true')) }}
     runs-on: ubuntu-latest
     environment: ${{ inputs.environment }}
     steps:
@@ -140,6 +147,7 @@ jobs:
   deploy_backends:
     name: Deploying AWS Infra
     needs: [deploy_preview, deploy_confirm]
+    if: ${{ vars.AWS_DEPLOY_ENABLED == 'true' }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -184,14 +192,24 @@ jobs:
           OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
           CLOUDFLARE_API_TOKEN: ${{ env.CLOUDFLARE_API_TOKEN }}
 
-  # The services only, as on AWS; GCP_DEPLOY_ENABLED unset keeps it AWS-only.
+  # The services only, once approved, and after AWS when AWS is on;
+  # GCP_DEPLOY_ENABLED unset skips it.
   deploy_gcp:
     name: Deploy to GCP
-    needs: [deploy_backends]
-    if: ${{ inputs.environment == 'production' && vars.GCP_DEPLOY_ENABLED == 'true' }}
+    needs: [deploy_confirm, deploy_backends]
+    if: ${{ !cancelled() && !failure() && needs.deploy_confirm.result == 'success' && inputs.environment == 'production' && vars.GCP_DEPLOY_ENABLED == 'true' }}
     uses: ./.github/workflows/gcp_deploy_generic.yml
     secrets:
       COREINFRAAPPPRIVATEKEY: ${{ secrets.COREINFRAAPPPRIVATEKEY }}
     with:
       refspec: ${{ inputs.refspec }}
       backends: true
+
+  deploys-off:
+    name: Nothing deploys
+    if: ${{ vars.AWS_DEPLOY_ENABLED != 'true' && !(inputs.environment == 'production' && vars.GCP_DEPLOY_ENABLED == 'true') }}
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          ENVIRONMENT: ${{ inputs.environment }}
+        run: echo "::notice::Nothing deploys to $ENVIRONMENT. AWS deploys run only while the repository variable AWS_DEPLOY_ENABLED is 'true'; GCP deploys run only for production, while GCP_DEPLOY_ENABLED is 'true'."
