@@ -1,5 +1,5 @@
 // --- React Methods
-import React, { createContext, useCallback, useEffect, useState } from "react";
+import React, { createContext, useCallback, useEffect, useRef, useState } from "react";
 
 // --- Axios
 import axios from "axios";
@@ -278,7 +278,23 @@ export const ScorerContextProvider = ({ children }: { children: any }) => {
   const [possiblePointsDataForStamps, setPossiblePointsDataForStamps] = useState<PointsDataForStamps>({});
 
   const [passingScore, setPassingScore] = useState(false);
+  // The address the values above belong to.
+  const scoredAddress = useRef<string | undefined>(undefined);
   const customization = useCustomization();
+
+  const clearScore = () => {
+    setScore(0);
+    setRawScore(0);
+    setThreshold(0);
+    setScoreDescription("");
+    setPassingScore(false);
+    setStampScores({});
+    setStampDedupStatus({});
+    setPointsData(undefined);
+    setPossiblePointsData(undefined);
+    setPointsDataForStamps({});
+    setPossiblePointsDataForStamps({});
+  };
   const { platformSpecs, platformProviders, platforms, getPlatformSpec } = usePlatforms();
 
   const loadScore = async (
@@ -368,6 +384,12 @@ export const ScorerContextProvider = ({ children }: { children: any }) => {
 
   const refreshScore = async (address: string | undefined, dbAccessToken: string, forceRescore: boolean = false) => {
     if (address) {
+      // A different account: drop the previous one's score first, so a failed or slow request can
+      // never show it as this account's (#4333).
+      if (scoredAddress.current !== address.toLowerCase()) {
+        scoredAddress.current = address.toLowerCase();
+        clearScore();
+      }
       setScoreState({ status: "loading" });
       try {
         await loadScore(address, dbAccessToken, forceRescore);

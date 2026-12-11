@@ -76,9 +76,11 @@ export const useAttestationNonce = ({
   useEffect(() => {
     if (isError) {
       console.error("Failed reading attestation nonce", error);
+      // Each chain in Go Onchain reads its own nonce; one toast for all of them, not one each (#4297).
       failure({
         title: "Error",
         message: "Failed reading attestation nonce",
+        id: "attestation-nonce-error",
       });
     }
   }, [isError, failure]);

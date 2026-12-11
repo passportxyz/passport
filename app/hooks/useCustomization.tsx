@@ -7,7 +7,7 @@ import {
 } from "../utils/customizationUtils";
 import { atom, useAtomValue, useSetAtom } from "jotai";
 import { useCallback, useEffect } from "react";
-import { Outlet, useNavigate, useParams } from "react-router-dom";
+import { Outlet, useLocation, useNavigate, useParams } from "react-router-dom";
 
 export const DEFAULT_CUSTOMIZATION_KEY = "none";
 
@@ -52,19 +52,46 @@ export const CustomizationUrlLayoutRoute = () => {
 
 const useCustomizationKeyFromUrl = (): string | undefined => {
   const { key, customizationKey } = useParams();
-  return key ?? customizationKey;
+  const { pathname } = useLocation();
+  // Outside the routes (LoginFlowProvider wraps them) there are no params, so read the path (#4330).
+  return key ?? customizationKey ?? customizationKeyFromPath(pathname);
 };
 
-type Page = "dashboard" | "welcome" | "home" | `campaign/${string}`;
+// The app's own top-level paths (AppRoutes in pages/index.tsx). Any other first segment is a
+// partner key, as the `/:key?` route reads it.
+const APP_PATHS = new Set([
+  "version",
+  "campaign-images",
+  "campaign",
+  "welcome",
+  "wallet-onboarding",
+  "linked-wallets",
+  "dashboard",
+  "privacy",
+  "palette",
+]);
+
+/** The partner key in a path: `/{key}/...`, or the legacy `/dashboard/{key}`. */
+export const customizationKeyFromPath = (pathname: string): string | undefined => {
+  const [first, second] = pathname.split("/").filter(Boolean);
+  if (!first) return undefined;
+  if (first === "dashboard") return second;
+  return APP_PATHS.has(first) ? undefined : first;
+};
+
+export type Page = "dashboard" | "welcome" | "home" | "wallet-onboarding" | "linked-wallets" | `campaign/${string}`;
 export const useNavigateToPage = () => {
   const navigate = useNavigate();
 
   // Need to inspect URL directly or this won't work on page refresh
   const key = useCustomizationKeyFromUrl();
 
-  const navigateToPage = (page: Page) => {
+  // `replace` swaps the current page in history, so browser Back skips it (e.g. finished onboarding).
+  const navigateToPage = (page: Page, options?: { replace?: boolean }) => {
     const path = page === "home" ? "" : page;
-    navigate((!key || key === DEFAULT_CUSTOMIZATION_KEY ? "/" : `/${key}/`) + path);
+    const to = (!key || key === DEFAULT_CUSTOMIZATION_KEY ? "/" : `/${key}/`) + path;
+    if (options?.replace) navigate(to, { replace: true });
+    else navigate(to);
   };
 
   return navigateToPage;
