@@ -3,8 +3,9 @@ name: Library - Deploy to GCP
 # Deploys one commit to Passport's GCP project through passportxyz/core-infra's
 # workflows, which hold the GCP credentials: build the images, deploy each
 # service stack with the new digest, then publish the static sites. Callers run
-# it only for production and only when the repository variable
-# GCP_DEPLOY_ENABLED is "true", so with the variable unset a release is AWS-only.
+# it only for production, once the release is approved (and after AWS when
+# AWS_DEPLOY_ENABLED is "true"), and only when the repository variable
+# GCP_DEPLOY_ENABLED is "true".
 #
 # Needs a GitHub App installed on passportxyz/core-infra only, with Actions read
 # and write (and the Metadata read that comes with it) and nothing else. Each

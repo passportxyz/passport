@@ -249,3 +249,12 @@ jobs:
       backends: true
       app: true
       embed_popup: true
+
+  deploys-off:
+    name: Nothing deploys
+    if: ${{ vars.AWS_DEPLOY_ENABLED != 'true' && !(inputs.environment == 'production' && vars.GCP_DEPLOY_ENABLED == 'true') }}
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          ENVIRONMENT: ${{ inputs.environment }}
+        run: echo "::notice::Nothing deploys to $ENVIRONMENT. AWS deploys run only while the repository variable AWS_DEPLOY_ENABLED is 'true'; GCP deploys run only for production, while GCP_DEPLOY_ENABLED is 'true'."

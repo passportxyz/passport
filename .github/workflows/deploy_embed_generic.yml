@@ -63,7 +63,7 @@ jobs:
     name: Push UI to S3
     # AWS_DEPLOY_ENABLED unset skips the S3 push (production runs on GCP).
     if: ${{ vars.AWS_DEPLOY_ENABLED == 'true' }}
-    needs: [run-tests, build-ui]
+    needs: [ref, run-tests, build-ui]
     uses: ./.github/workflows/sync_to_s3_generic_push_embed.yml
     secrets: inherit
     with:
@@ -75,10 +75,17 @@ jobs:
   push-ui-gcp:
     name: Publish UI to GCP
     needs: [ref, run-tests, build-ui, push-ui]
-    if: ${{ !cancelled() && !failure() && github.event.inputs.environment == 'production' && vars.GCP_DEPLOY_ENABLED == 'true' }}
+    if: ${{ !cancelled() && !failure() && needs.ref.result == 'success' && needs.run-tests.result == 'success' && needs.build-ui.result == 'success' && github.event.inputs.environment == 'production' && vars.GCP_DEPLOY_ENABLED == 'true' }}
     uses: ./.github/workflows/gcp_deploy_generic.yml
     secrets:
       COREINFRAAPPPRIVATEKEY: ${{ secrets.COREINFRAAPPPRIVATEKEY }}
     with:
       refspec: ${{ needs.ref.outputs.refspec }}
       embed_popup: true
+
+  deploys-off:
+    name: Nothing deploys
+    if: ${{ vars.AWS_DEPLOY_ENABLED != 'true' && !(github.event.inputs.environment == 'production' && vars.GCP_DEPLOY_ENABLED == 'true') }}
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "::notice::Nothing deploys. The S3 push runs only while the repository variable AWS_DEPLOY_ENABLED is 'true'; the GCP publish runs only for production, while GCP_DEPLOY_ENABLED is 'true'."
