@@ -91,6 +91,28 @@ describe("Attempt verification", function () {
     });
   });
 
+  it("should return true for the latest public resolver", async () => {
+    EthersGetResolverMock.mockImplementation(async (_) => {
+      return Promise.resolve({
+        address: "0xF29100983E058B709F3D539b0c765937B804AC15",
+      } as EnsResolver);
+    });
+
+    const ens = new EnsProvider();
+
+    const verifiedPayload = await ens.verify({
+      address: MOCK_ADDRESS,
+    } as unknown as RequestPayload);
+
+    expect(verifiedPayload).toEqual({
+      valid: true,
+      record: {
+        ens: MOCK_ENS,
+      },
+      errors: [],
+    });
+  });
+
   it("should return false for invalid address", async () => {
     EthersLookupAddressMock.mockRejectedValueOnce("Invalid Address");
     const ens = new EnsProvider();
