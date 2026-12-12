@@ -327,4 +327,19 @@ describe("useOneClickVerification", () => {
       expect(screen.getByTestId("error").textContent).toBe("Error: error");
     });
   });
+
+  it("reports failure when the scorer rejects the stamp save", async () => {
+    const error = new Error("Scorer did not confirm stamp changes (ExceptionRaised)");
+    const handlePatchStamps = vi.fn().mockRejectedValue(error);
+    (fetchPossibleEVMStamps as Mock).mockResolvedValue(mockPossiblePlatforms);
+    const credential = { credentialSubject: { provider: "Lens" } };
+    (fetchVerifiableCredential as Mock).mockResolvedValue({ credentials: [{ credential }] });
+    renderWithContext({ ...mockCeramicContext, handlePatchStamps }, <TestingComponent />);
+
+    screen.getByText("Click me").click();
+
+    await waitFor(() => expect(screen.getByTestId("error")).toHaveTextContent(error.message));
+    expect(handlePatchStamps).toHaveBeenCalledWith([{ provider: "Lens", credential }]);
+    expect(screen.getByTestId("success")).toHaveTextContent("false");
+  });
 });

@@ -50,21 +50,23 @@ const ExpiryAction = ({
   const refreshStamp = useCallback(
     async (stamp: StampClaimForPlatform) => {
       setReverificationStatus(ReverificationStatus.PENDING);
+      let failed = false;
       await claimCredentials(
         async () => await Promise.resolve(),
         () => {
-          setReverificationStatus(ReverificationStatus.REJECTED);
+          failed = true;
         },
         [stamp]
       );
-      if (reverificationStatus === ReverificationStatus.REJECTED) {
+      if (failed) {
+        setReverificationStatus(ReverificationStatus.REJECTED);
         return;
       }
       setReverificationStatus(ReverificationStatus.SUCCESSFUL);
       await new Promise((resolve) => setTimeout(resolve, 5000));
       deleteMutation.mutate();
     },
-    [claimCredentials, deleteMutation, reverificationStatus]
+    [claimCredentials, deleteMutation]
   );
 
   const message = useMemo(() => {

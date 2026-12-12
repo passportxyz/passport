@@ -694,7 +694,10 @@ vi.mock("@gitcoin/passport-database-client", () => {
   };
 });
 
-const mockComponent = ({ invalidSession }: { invalidSession?: boolean } = {}) => (
+const mockComponent = ({
+  invalidSession,
+  onPatchError,
+}: { invalidSession?: boolean; onPatchError?: (error: unknown) => void } = {}) => (
   <ChakraProvider>
     <DatastoreConnectionContext.Provider
       value={{
@@ -715,7 +718,7 @@ const mockComponent = ({ invalidSession }: { invalidSession?: boolean } = {}) =>
                 <div>Expired providers: {value.expiredProviders.join(",")}</div>
                 <div onClick={() => value.handleAddStamps(stamps)}>handleAddStamps</div>
                 <div onClick={() => value.handleDeleteStamps(stampProviderIds)}>handleDeleteStamps</div>
-                <div onClick={() => value.handlePatchStamps(stampPatches)}>handlePatchStamps</div>
+                <div onClick={() => value.handlePatchStamps(stampPatches).catch(onPatchError)}>handlePatchStamps</div>
               </>
             );
           }}
@@ -947,40 +950,26 @@ describe("CeramicContextProvider syncs stamp state with ceramic", () => {
     });
   });
 
-  it("should patch stamps with PasportDatabase", async () => {
-    const patchStampsMock = vi.fn().mockRejectedValue(new Error("Error"));
+  it.each(["ExceptionRaised", "DoesNotExist"])("rejects an unsuccessful scorer response (%s)", async (status) => {
+    const patchStampsMock = vi.fn().mockResolvedValue({ status });
     vi.mocked(PassportDatabase).mockImplementationOnce(() => {
       return {
         ...passportDbMocks,
-        patchStamps: patchStampsMock.mockImplementationOnce(async () => {
-          return {
-            passport: {
-              stamps,
-            },
-            errorDetails: {},
-            status: "Success",
-          };
-        }),
-        getPassport: vi.fn().mockImplementationOnce(async () => {
-          return {
-            passport: {
-              stamps,
-            },
-            errorDetails: {},
-            status: "Success",
-          };
-        }),
+        patchStamps: patchStampsMock,
+        getPassport: vi.fn().mockResolvedValue({ passport: { stamps: [stamps[0]] }, status: "Success" }),
       } as any;
     });
 
-    vi.fn().mockRejectedValue(new Error("Error"));
+    const onPatchError = vi.fn();
+    render(mockComponent({ onPatchError }));
 
-    render(mockComponent());
-
-    await waitFor(() => fireEvent.click(screen.getByText("handlePatchStamps")));
+    await screen.findByText("# Stamps = 1");
+    fireEvent.click(screen.getByText("handlePatchStamps"));
     await waitFor(() => {
-      expect(patchStampsMock).toHaveBeenCalledWith(stampPatches);
+      expect(onPatchError).toHaveBeenCalledWith(new Error(`Scorer did not confirm stamp changes (${status})`));
     });
+    expect(patchStampsMock).toHaveBeenCalledWith(stampPatches);
+    expect(screen.getByText("# Stamps = 1")).toBeInTheDocument();
   });
 });
 

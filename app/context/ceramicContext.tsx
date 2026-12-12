@@ -356,15 +356,23 @@ export const CeramicContextProvider = ({ children }: { children: any }) => {
   };
 
   const handlePatchStamps = async (stampPatches: StampPatch[]): Promise<void> => {
-    try {
-      if (database) {
-        const patchResponse = await database.patchStamps(stampPatches);
-        handlePassportUpdate(patchResponse, database);
+    if (stampPatches.length === 0) return;
 
-        loadScore();
+    try {
+      if (!database) throw new Error("Passport database is not connected");
+
+      const patchResponse = await database.patchStamps(stampPatches);
+      if (patchResponse.status !== "Success") {
+        throw new Error(`Scorer did not confirm stamp changes (${patchResponse.status})`);
       }
+
+      await handlePassportUpdate(patchResponse, database);
+      loadScore();
     } catch (e) {
-      datadogLogs.logger.error("Error patching stamps", { stampPatches, error: e });
+      datadogLogs.logger.error("Error patching stamps", {
+        providers: stampPatches.map(({ provider }) => provider),
+        error: e,
+      });
       throw e;
     }
   };
