@@ -4819,15 +4819,15 @@
     "@paper-design/shaders-react" "^0.0.80"
     lucide-react "1.37.0"
 
-"@human.tech/waap-sdk@2.4.3-staging-d877a1":
-  version "2.4.3-staging-d877a1"
-  resolved "https://registry.yarnpkg.com/@human.tech/waap-sdk/-/waap-sdk-2.4.3-staging-d877a1.tgz#3b39a6434aff3d3fd913466abcb859b9b3532e58"
-  integrity sha512-0clrWnzKtI+yIWDtBe8CakGilNCkLbB4kgynhab9ZRCtyOii5Uwfn4GJGEI0wGx9WGU/dfDtmG6bDwRwij5+4A==
+"@human.tech/waap-sdk@2.5.2":
+  version "2.5.2"
+  resolved "https://registry.yarnpkg.com/@human.tech/waap-sdk/-/waap-sdk-2.5.2.tgz#01c530f8161b997bb0555c764075f7b9d7483637"
+  integrity sha512-9HgkRbqlQ1DeJRiGc/MK485qn6EAtKNFtud8wwOTjJtaMxpv6DzFVHqtL07QKpKOqfVHbbVHwGVTi2FXQe8Fcw==
   dependencies:
     "@mysten/sui" "2.17.0"
     "@mysten/wallet-standard" "0.20.3"
-    "@reown/appkit" "1.8.22"
-    "@reown/appkit-adapter-ethers" "1.8.22"
+    "@reown/appkit" "2.0.0"
+    "@reown/appkit-adapter-ethers" "2.0.0"
     "@wallet-standard/app" "1.1.1"
     "@wallet-standard/wallet" "1.1.1"
     ethers "^6.16.0"
@@ -6752,7 +6752,7 @@
   dependencies:
     "@noble/hashes" "1.8.0"
 
-"@noble/curves@1.9.7":
+"@noble/curves@1.9.7", "@noble/curves@^1.9.0":
   version "1.9.7"
   resolved "https://registry.yarnpkg.com/@noble/curves/-/curves-1.9.7.tgz#79d04b4758a43e4bca2cbdc62e7771352fa6b951"
   integrity sha512-gbKGcRUYIjA3/zCCNaWDciTMFI0dCkvou3TL8Zmy5Nc7sJ47a0jtOeZoTaMxkuqRo9cRhjOdZJXegxYE5FN/xw==
@@ -6818,10 +6818,22 @@
   resolved "https://registry.yarnpkg.com/@noble/hashes/-/hashes-2.4.0.tgz#e6a3e98edbed3c8659b28bb8f9b18ca02ec8ea4b"
   integrity sha512-X5XaVWZIBCT7HHZGm5I7ZQXDwLG+bGXuSrMQAW+7Zvl87h1kmc1ZB1VSRJcpUfoUrGQp4Fkoxm5kZ+Ms+aW+eA==
 
+"@noble/hashes@^1.7.0":
+  version "1.8.2"
+  resolved "https://registry.yarnpkg.com/@noble/hashes/-/hashes-1.8.2.tgz#70f1db669b395da9ecec989d080dcca2dedd3f7c"
+  integrity sha512-VikVyIydzTgljeRv24Tm3dC6OlUzV9maz6WNtXgNsXXqSWsLggZ5SiVRjnIOuPIscCxpV/8PszvRW2mpsVgKBA==
+
 "@noble/hashes@~1.3.0", "@noble/hashes@~1.3.2":
   version "1.3.3"
   resolved "https://registry.yarnpkg.com/@noble/hashes/-/hashes-1.3.3.tgz#39908da56a4adc270147bb07968bf3b16cfe1699"
   integrity sha512-V7/fPHgl+jsVPXqqeOzT8egNj2iBIVt+ECeMMG8TdcnTikP3oaBtUVqpT/gYCR68aEBJSF+XbYUxStjbFMqIIA==
+
+"@noble/post-quantum@0.4.1":
+  version "0.4.1"
+  resolved "https://registry.yarnpkg.com/@noble/post-quantum/-/post-quantum-0.4.1.tgz#c192781c1db9fd02f746efd16bc18cef3b0af37f"
+  integrity sha512-TRXjvnY9jAFNWbxOx+pKt21BNsCEWKFjMbIKwdx9CQXBudDanpY20EfOcooV7DIsRS/+Mf8D8utpUPjfGrQ8fA==
+  dependencies:
+    "@noble/hashes" "1.8.0"
 
 "@noble/secp256k1@1.7.1":
   version "1.7.1"
@@ -7673,19 +7685,23 @@
   resolved "https://registry.yarnpkg.com/@remix-run/router/-/router-1.23.0.tgz#35390d0e7779626c026b11376da6789eb8389242"
   integrity sha512-O3rHJzAQKamUz1fvE0Qaw0xSFqsA/yafi2iqeE0pvdFtCO1viYx8QL6f3Ln/aCCTLxs68SLf0KPM9eSeM8yBnA==
 
-"@reown/appkit-adapter-ethers@1.8.22":
-  version "1.8.22"
-  resolved "https://registry.yarnpkg.com/@reown/appkit-adapter-ethers/-/appkit-adapter-ethers-1.8.22.tgz#109fe8cb50d4d414b3173acac1e8ddf02b2385a8"
-  integrity sha512-1SfHvqpqFdWQ6JlQtQoTQfnmu3fN7EWuGIdiJ/+MlweCWEXuAKZYZY4Rig0FjKr23heDg8iJLJADhON+sSozaw==
+"@reown/appkit-adapter-ethers@2.0.0":
+  version "2.0.0"
+  resolved "https://registry.yarnpkg.com/@reown/appkit-adapter-ethers/-/appkit-adapter-ethers-2.0.0.tgz#37049ab940fb14a594b39057583ab2c47ae9b083"
+  integrity sha512-VfU39us7rzO+rYFI0L91J2RzVU3JYHgVbIkoHj8+n4mml+WMaLzHEaBSyFYWJ4zlR27a/W/4snwt8yj9Elw8Tw==
   dependencies:
-    "@reown/appkit" "1.8.22"
-    "@reown/appkit-common" "1.8.22"
-    "@reown/appkit-controllers" "1.8.22"
-    "@reown/appkit-polyfills" "1.8.22"
-    "@reown/appkit-scaffold-ui" "1.8.22"
-    "@reown/appkit-utils" "1.8.22"
-    "@reown/appkit-wallet" "1.8.22"
+    "@base-org/account" "2.4.0"
+    "@reown/appkit" "2.0.0"
+    "@reown/appkit-common" "2.0.0"
+    "@reown/appkit-controllers" "2.0.0"
+    "@reown/appkit-polyfills" "2.0.0"
+    "@reown/appkit-scaffold-ui" "2.0.0"
+    "@reown/appkit-utils" "2.0.0"
+    "@reown/appkit-wallet" "2.0.0"
     "@walletconnect/universal-provider" "2.23.7"
+    "@x402/core" "2.26.0"
+    "@x402/evm" "2.26.0"
+    "@x402/svm" "2.26.0"
     valtio "2.1.7"
 
 "@reown/appkit-common@1.7.8":
@@ -7697,14 +7713,14 @@
     dayjs "1.11.13"
     viem ">=2.29.0"
 
-"@reown/appkit-common@1.8.22":
-  version "1.8.22"
-  resolved "https://registry.yarnpkg.com/@reown/appkit-common/-/appkit-common-1.8.22.tgz#80d8a538d13ac85db20f8632a9ccf01e9bc99c14"
-  integrity sha512-VsiIQCfnqRRwgnTS6Oew7GLk5vGrMWe+S580CRWBWlzRWd5jZUIgW1h05l8XoH9JBVlE6lmKcYCoJkgrRvWd/A==
+"@reown/appkit-common@2.0.0":
+  version "2.0.0"
+  resolved "https://registry.yarnpkg.com/@reown/appkit-common/-/appkit-common-2.0.0.tgz#495b29d5fa34d8170854f689988a4faad86d7413"
+  integrity sha512-U9BeSka8bSwRmmfbiIvBqAW32Gv1TUb0+v6Oy9Qq98DTlFmfrqV5dxX2YYQA8s7tOytRjlbUws/N57ClRw4apQ==
   dependencies:
     big.js "6.2.2"
     dayjs "1.11.13"
-    viem ">=2.45.0"
+    viem ">=2.55.13"
 
 "@reown/appkit-controllers@1.7.8":
   version "1.7.8"
@@ -7717,16 +7733,16 @@
     valtio "1.13.2"
     viem ">=2.29.0"
 
-"@reown/appkit-controllers@1.8.22":
-  version "1.8.22"
-  resolved "https://registry.yarnpkg.com/@reown/appkit-controllers/-/appkit-controllers-1.8.22.tgz#b53f86156d25782f2a26f94eb652fed10a4aee84"
-  integrity sha512-Ycw4Hm9A7cvlMX7CXm4vk5aEcWZfebt7uVSSzsoEusYiiAd+kGqUIs0jXzSv72b287NLdRftTXEHgdaHLYPlaA==
+"@reown/appkit-controllers@2.0.0":
+  version "2.0.0"
+  resolved "https://registry.yarnpkg.com/@reown/appkit-controllers/-/appkit-controllers-2.0.0.tgz#58ab9238148b54a98141ba4cb4c6ddf9c0cde39e"
+  integrity sha512-a7pDgctOH/pYLHG1YxOMzhHfaXXt7ezDs2lpTi4YiIAJmaoyl6LJQCf2y2ZUsJHpfVGiMGlnALabj+5p4zBtSA==
   dependencies:
-    "@reown/appkit-common" "1.8.22"
-    "@reown/appkit-wallet" "1.8.22"
+    "@reown/appkit-common" "2.0.0"
+    "@reown/appkit-wallet" "2.0.0"
     "@walletconnect/universal-provider" "2.23.7"
     valtio "2.1.7"
-    viem ">=2.45.0"
+    viem ">=2.55.13"
 
 "@reown/appkit-pay@1.7.8":
   version "1.7.8"
@@ -7740,15 +7756,15 @@
     lit "3.3.0"
     valtio "1.13.2"
 
-"@reown/appkit-pay@1.8.22":
-  version "1.8.22"
-  resolved "https://registry.yarnpkg.com/@reown/appkit-pay/-/appkit-pay-1.8.22.tgz#8d4ad8895aa7ebfe8064ded674bba9f83edd181a"
-  integrity sha512-PiKcsLlaatJW3GH3iyLUWnpiFRZubSe2BIeUx7mLyZSPbAwbSFoqPN4iS/3Yt4+CWULVhKy1wfIYJHB4W64VHQ==
+"@reown/appkit-pay@2.0.0":
+  version "2.0.0"
+  resolved "https://registry.yarnpkg.com/@reown/appkit-pay/-/appkit-pay-2.0.0.tgz#45d05a53aff135b6f833ad3be22d948a8968547d"
+  integrity sha512-3xo+RPT6I5mm/hX/rUcpD2x5szUDHFTwjMOdFTH/Y0dRqRviQ/sBefW74AxYd6K9x2l6sCQX6tO+Hij/Y+2lVA==
   dependencies:
-    "@reown/appkit-common" "1.8.22"
-    "@reown/appkit-controllers" "1.8.22"
-    "@reown/appkit-ui" "1.8.22"
-    "@reown/appkit-utils" "1.8.22"
+    "@reown/appkit-common" "2.0.0"
+    "@reown/appkit-controllers" "2.0.0"
+    "@reown/appkit-ui" "2.0.0"
+    "@reown/appkit-utils" "2.0.0"
     lit "3.3.0"
     valtio "2.1.7"
 
@@ -7759,10 +7775,10 @@
   dependencies:
     buffer "6.0.3"
 
-"@reown/appkit-polyfills@1.8.22":
-  version "1.8.22"
-  resolved "https://registry.yarnpkg.com/@reown/appkit-polyfills/-/appkit-polyfills-1.8.22.tgz#7a918a7e6b0ecec704df56f0165930cf6f161502"
-  integrity sha512-XYDNykZ6mRgHRTkyKwmj8qIpsEddu/DJO1qdrdy+Pfcfk/y2gFJcIlUmdiybC79bP87i/Wk+BtERn+y9/ZxTxQ==
+"@reown/appkit-polyfills@2.0.0":
+  version "2.0.0"
+  resolved "https://registry.yarnpkg.com/@reown/appkit-polyfills/-/appkit-polyfills-2.0.0.tgz#679ff35c9300a7672350b2f95a489bb2a06847e5"
+  integrity sha512-NhEotcqXjfQVy5jJHieMJDC8t2vj1+fdg3Aqg+4sUdNUbDI1Ch91NEppmhb9/yTCKbR5Rr4fbxTsaMRcOHhZVg==
   dependencies:
     buffer "6.0.3"
 
@@ -7778,17 +7794,17 @@
     "@reown/appkit-wallet" "1.7.8"
     lit "3.3.0"
 
-"@reown/appkit-scaffold-ui@1.8.22":
-  version "1.8.22"
-  resolved "https://registry.yarnpkg.com/@reown/appkit-scaffold-ui/-/appkit-scaffold-ui-1.8.22.tgz#4e8cab75e01b610e3becccf7b654c1c22c7c04c6"
-  integrity sha512-AfflCrLDR0nw/Qu2FjfUy/YP/Ul+I4Mno+AGcwlPw5bHZX5H0f1FiROFPeNvtRqSfwqL7yEv8rlOx4HB1AxxIg==
+"@reown/appkit-scaffold-ui@2.0.0":
+  version "2.0.0"
+  resolved "https://registry.yarnpkg.com/@reown/appkit-scaffold-ui/-/appkit-scaffold-ui-2.0.0.tgz#53bccc72f7fa02910486b637ce94df363ceb2849"
+  integrity sha512-GIIrCg1rPJ4J5pq5D12wQHQbTx1l+Wz37Jgli/BkytZ2nayIhdSijUC4idkTdcFbnZNOXHhitLA7C2Xl9HwIiw==
   dependencies:
-    "@reown/appkit-common" "1.8.22"
-    "@reown/appkit-controllers" "1.8.22"
-    "@reown/appkit-pay" "1.8.22"
-    "@reown/appkit-ui" "1.8.22"
-    "@reown/appkit-utils" "1.8.22"
-    "@reown/appkit-wallet" "1.8.22"
+    "@reown/appkit-common" "2.0.0"
+    "@reown/appkit-controllers" "2.0.0"
+    "@reown/appkit-pay" "2.0.0"
+    "@reown/appkit-ui" "2.0.0"
+    "@reown/appkit-utils" "2.0.0"
+    "@reown/appkit-wallet" "2.0.0"
     lit "3.3.0"
 
 "@reown/appkit-ui@1.7.8":
@@ -7802,15 +7818,15 @@
     lit "3.3.0"
     qrcode "1.5.3"
 
-"@reown/appkit-ui@1.8.22":
-  version "1.8.22"
-  resolved "https://registry.yarnpkg.com/@reown/appkit-ui/-/appkit-ui-1.8.22.tgz#3ceb854d16d88dd9c7c8359704dcd53547732589"
-  integrity sha512-mxjcrMvtD+CsvK9eceMAKERobj47qifY+cY6YvmDCe0mITm23sOlDnftM7XMnUp5DeSJZACjRFF6VowrHKGPrg==
+"@reown/appkit-ui@2.0.0":
+  version "2.0.0"
+  resolved "https://registry.yarnpkg.com/@reown/appkit-ui/-/appkit-ui-2.0.0.tgz#4a414211a1970871217a05caeea3a029c68abb30"
+  integrity sha512-pchJ6huKCB72aohZavF8Iu/n/lOlqbgwTWrsbpzoQczkhofRWRfkoOrMTH/NcFBat5gxQ5zT1i8LhjUH/IHdEA==
   dependencies:
     "@phosphor-icons/webcomponents" "2.1.5"
-    "@reown/appkit-common" "1.8.22"
-    "@reown/appkit-controllers" "1.8.22"
-    "@reown/appkit-wallet" "1.8.22"
+    "@reown/appkit-common" "2.0.0"
+    "@reown/appkit-controllers" "2.0.0"
+    "@reown/appkit-wallet" "2.0.0"
     lit "3.3.0"
     qrcode "1.5.3"
 
@@ -7828,25 +7844,29 @@
     valtio "1.13.2"
     viem ">=2.29.0"
 
-"@reown/appkit-utils@1.8.22":
-  version "1.8.22"
-  resolved "https://registry.yarnpkg.com/@reown/appkit-utils/-/appkit-utils-1.8.22.tgz#5b842ecf0871ca8583eb9a92c38b937d8d145e55"
-  integrity sha512-iisKhSvzxSfqN35ZGPm/I7r4bHiTqsCjFxoowXKtP+w2KBnYgAI/TMXMtFuT1DH81sJgp5iFIGzgHFFE7JjSZg==
+"@reown/appkit-utils@2.0.0":
+  version "2.0.0"
+  resolved "https://registry.yarnpkg.com/@reown/appkit-utils/-/appkit-utils-2.0.0.tgz#d74705773f8ebfeeef0316754b7d0ef63717bf61"
+  integrity sha512-THA1ybgQus6c+Sl931mS8WbdwQXTnsldROVNJ/6JACF4gYYF54eMNkz6Xqpz9BeDNjqaOXYi1mcsCGsP7TbErg==
   dependencies:
-    "@reown/appkit-common" "1.8.22"
-    "@reown/appkit-controllers" "1.8.22"
-    "@reown/appkit-polyfills" "1.8.22"
-    "@reown/appkit-wallet" "1.8.22"
+    "@reown/appkit-common" "2.0.0"
+    "@reown/appkit-controllers" "2.0.0"
+    "@reown/appkit-polyfills" "2.0.0"
+    "@reown/appkit-wallet" "2.0.0"
     "@wallet-standard/wallet" "1.1.0"
     "@walletconnect/logger" "3.0.2"
     "@walletconnect/universal-provider" "2.23.7"
     valtio "2.1.7"
-    viem ">=2.45.0"
+    viem ">=2.55.13"
   optionalDependencies:
     "@base-org/account" "2.4.0"
     "@coinbase/wallet-sdk" "4.3.6"
     "@safe-global/safe-apps-provider" "0.18.6"
     "@safe-global/safe-apps-sdk" "9.1.0"
+    "@x402/core" "2.27.0"
+    "@x402/evm" "2.27.0"
+    "@x402/extensions" "2.27.0"
+    "@x402/svm" "2.27.0"
 
 "@reown/appkit-wallet@1.7.8":
   version "1.7.8"
@@ -7858,13 +7878,13 @@
     "@walletconnect/logger" "2.1.2"
     zod "3.22.4"
 
-"@reown/appkit-wallet@1.8.22":
-  version "1.8.22"
-  resolved "https://registry.yarnpkg.com/@reown/appkit-wallet/-/appkit-wallet-1.8.22.tgz#f77c4fdde4ebc250d797747efaad1ccbbfcc7477"
-  integrity sha512-ZauC7zSE4xTj3XeR/y7CcPaN01pmhqZemiRoa9qCLMvijAtANB2PLzCCGauFUxAjVYZ6OPyHfK2d45dsQSvVng==
+"@reown/appkit-wallet@2.0.0":
+  version "2.0.0"
+  resolved "https://registry.yarnpkg.com/@reown/appkit-wallet/-/appkit-wallet-2.0.0.tgz#2075210b58b5690bbf9599c1b2d743c56f0d3608"
+  integrity sha512-KcR6SlvYNpZgqo0xZwSI/gpdeFT00OsQ66KQRUOb6Usfy9x2wvFMvcM+ob5KZs/Y2w+QgL++gHH0KlWZ60W89g==
   dependencies:
-    "@reown/appkit-common" "1.8.22"
-    "@reown/appkit-polyfills" "1.8.22"
+    "@reown/appkit-common" "2.0.0"
+    "@reown/appkit-polyfills" "2.0.0"
     "@walletconnect/logger" "3.0.2"
     zod "3.22.4"
 
@@ -7887,24 +7907,24 @@
     valtio "1.13.2"
     viem ">=2.29.0"
 
-"@reown/appkit@1.8.22":
-  version "1.8.22"
-  resolved "https://registry.yarnpkg.com/@reown/appkit/-/appkit-1.8.22.tgz#5b8950a7f3e37dfcf51587212d7dfa9d3a62d00c"
-  integrity sha512-h8GfieZ/b5VRY0zxdCsjOyNDk26NM/qgtxl4ip7HThbHJ+HLILe2zGHlYfX567wwOyL+YPg0TYApwWA+pzvpCg==
+"@reown/appkit@2.0.0":
+  version "2.0.0"
+  resolved "https://registry.yarnpkg.com/@reown/appkit/-/appkit-2.0.0.tgz#baa76395d4f9e0ca2b8f314694a4eb7aeb7533c6"
+  integrity sha512-yyDajcnTUK2Qd5NG5gk/lhADqSrgSMAVn4/+cL67ngdt8hWCm2uUDuW/1gJ3sgqD1OTQmgIYkHKRCnYBDG4x1g==
   dependencies:
-    "@reown/appkit-common" "1.8.22"
-    "@reown/appkit-controllers" "1.8.22"
-    "@reown/appkit-pay" "1.8.22"
-    "@reown/appkit-polyfills" "1.8.22"
-    "@reown/appkit-scaffold-ui" "1.8.22"
-    "@reown/appkit-ui" "1.8.22"
-    "@reown/appkit-utils" "1.8.22"
-    "@reown/appkit-wallet" "1.8.22"
+    "@reown/appkit-common" "2.0.0"
+    "@reown/appkit-controllers" "2.0.0"
+    "@reown/appkit-pay" "2.0.0"
+    "@reown/appkit-polyfills" "2.0.0"
+    "@reown/appkit-scaffold-ui" "2.0.0"
+    "@reown/appkit-ui" "2.0.0"
+    "@reown/appkit-utils" "2.0.0"
+    "@reown/appkit-wallet" "2.0.0"
     "@walletconnect/universal-provider" "2.23.7"
     bs58 "6.0.0"
     semver "7.7.2"
     valtio "2.1.7"
-    viem ">=2.45.0"
+    viem ">=2.55.13"
   optionalDependencies:
     "@lit/react" "1.0.8"
 
@@ -8072,7 +8092,7 @@
   resolved "https://registry.yarnpkg.com/@scarf/scarf/-/scarf-1.4.0.tgz#3bbb984085dbd6d982494538b523be1ce6562972"
   integrity sha512-xxeapPiUXdZAE3che6f3xogoJPeZgig6omHEy1rIY5WVsB3H2BHNnZH+gHG6x91SCWyQCzWGsuL2Hh3ClO5/qQ==
 
-"@scure/base@1.2.6", "@scure/base@^1.1.3", "@scure/base@~1.2.2", "@scure/base@~1.2.4", "@scure/base@~1.2.5":
+"@scure/base@1.2.6", "@scure/base@^1.1.3", "@scure/base@^1.2.6", "@scure/base@~1.2.2", "@scure/base@~1.2.4", "@scure/base@~1.2.5":
   version "1.2.6"
   resolved "https://registry.yarnpkg.com/@scure/base/-/base-1.2.6.tgz#ca917184b8231394dd8847509c67a0be522e59f6"
   integrity sha512-g/nm5FgUa//MCj1gV09zTJTaM6KBAHqLN907YVQqf7zC49+DcO4B1so4ZX07Ef10Twr6nuqYEH9GEggFXA4Fmg==
@@ -8269,6 +8289,21 @@
     "@sentry/types" "5.30.0"
     tslib "^1.9.3"
 
+"@signinwithethereum/siwe-parser@^4.2.1":
+  version "4.2.1"
+  resolved "https://registry.yarnpkg.com/@signinwithethereum/siwe-parser/-/siwe-parser-4.2.1.tgz#1ffc3df11c692606ebac3218b1ae3056df8c2a6c"
+  integrity sha512-GAdwNiBaRpUMTiFfPrbQ3e/RBhPbEhRRN1sZmDMLgLEZuKqKwO7V0ksVzCerE9l8HFKTNw5R/q3kPDCWJRz4zA==
+  dependencies:
+    "@noble/hashes" "^1.7.0"
+    apg-js "^4.4.0"
+
+"@signinwithethereum/siwe@^4.1.0":
+  version "4.2.1"
+  resolved "https://registry.yarnpkg.com/@signinwithethereum/siwe/-/siwe-4.2.1.tgz#5f669d136911812cd84af425e917265bbb63d45a"
+  integrity sha512-CQEQhCIgN9blil1YpaGR+wvGPdsBVK6zed5DBu03s1IdbSO3kA/n7Zp+SAkZGiHy3HY6OJm1Su0/Bd33vKK6nQ==
+  dependencies:
+    "@signinwithethereum/siwe-parser" "^4.2.1"
+
 "@sinclair/typebox@^0.27.8":
   version "0.27.8"
   resolved "https://registry.yarnpkg.com/@sinclair/typebox/-/typebox-0.27.8.tgz#6667fac16c436b5434a387a34dedb013198f6e6e"
@@ -8306,10 +8341,20 @@
   resolved "https://registry.yarnpkg.com/@socket.io/component-emitter/-/component-emitter-3.1.2.tgz#821f8442f4175d8f0467b9daf26e3a18e2d02af2"
   integrity sha512-9BCxFwvbGg/RsZK9tjXd8s4UcwR0MWeFQ1XEKIQVVvAGJyINdrqKMcTRyLoK8Rse1GjzLV9cwjWV1olXRWEXVA==
 
+"@solana-program/compute-budget@^0.11.0":
+  version "0.11.0"
+  resolved "https://registry.yarnpkg.com/@solana-program/compute-budget/-/compute-budget-0.11.0.tgz#0c18ac6fd9641fd8fe3d882f5784a626f57c965c"
+  integrity sha512-7f1ePqB/eURkTwTOO9TNIdUXZcyrZoX3Uy2hNo7cXMfNhPFWp9AVgIyRNBc2jf15sdUa9gNpW+PfP2iV8AYAaw==
+
 "@solana-program/system@^0.10.0":
   version "0.10.0"
   resolved "https://registry.yarnpkg.com/@solana-program/system/-/system-0.10.0.tgz#f68ffb0a3e1c1d5e68ecfe111fbbe729f95a582a"
   integrity sha512-Go+LOEZmqmNlfr+Gjy5ZWAdY5HbYzk2RBewD9QinEU/bBSzpFfzqDRT55JjFRBGJUvMgf3C2vfXEGT4i8DSI4g==
+
+"@solana-program/token-2022@^0.6.1":
+  version "0.6.1"
+  resolved "https://registry.yarnpkg.com/@solana-program/token-2022/-/token-2022-0.6.1.tgz#dcc44d56228e34c3b90099d9d3cab97d84c12367"
+  integrity sha512-Ex02cruDMGfBMvZZCrggVR45vdQQSI/unHVpt/7HPt/IwFYB4eTlXtO8otYZyqV/ce5GqZ8S6uwyRf0zy6fdbA==
 
 "@solana-program/token@^0.9.0":
   version "0.9.0"
@@ -11111,6 +11156,75 @@
   dependencies:
     tslib "^2.6.3"
 
+"@x402/core@2.26.0", "@x402/core@~2.26.0":
+  version "2.26.0"
+  resolved "https://registry.yarnpkg.com/@x402/core/-/core-2.26.0.tgz#379cb252e4fb0910ed0543511f7ae1cd7bc5e7c9"
+  integrity sha512-8dlXip9u0JjyELzzFz48vntuMajvUjA8IYpitfaW423m53bR49amZDIn3n4gXRYoNEKzGB9Rtn8at35WHz61cA==
+  dependencies:
+    zod "^3.24.2"
+
+"@x402/core@2.27.0", "@x402/core@~2.27.0":
+  version "2.27.0"
+  resolved "https://registry.yarnpkg.com/@x402/core/-/core-2.27.0.tgz#9b3f6d60e52fa14309907a534f2820cbb42d7b45"
+  integrity sha512-UbxCKnoTsg5nQX9fYER3g9tt5l80jHm1IZOmDczQRqE0cwskls5r+VAAj0iUQfHVshnpv0qo/rLFI7UntqL96g==
+  dependencies:
+    zod "^3.24.2"
+
+"@x402/evm@2.26.0":
+  version "2.26.0"
+  resolved "https://registry.yarnpkg.com/@x402/evm/-/evm-2.26.0.tgz#a66b2c5c5f876df68b645450980c3c225fd09f74"
+  integrity sha512-dcDxdWsEqyqmr0BsTXbvDNbL2KCjSvqcQV6VtSu7eTeDmi6RfI/T4IPSst5iI8M2Ys34Wc48AikJepuE7Bojgw==
+  dependencies:
+    "@x402/core" "~2.26.0"
+    viem "^2.48.11"
+    zod "^3.24.2"
+
+"@x402/evm@2.27.0":
+  version "2.27.0"
+  resolved "https://registry.yarnpkg.com/@x402/evm/-/evm-2.27.0.tgz#3bce4083328fd7be1b44a9eebe1b88bbeb0fec3a"
+  integrity sha512-WKVFq5VaSrDJfo6lHNG7/4hT0iZdpsmd53W/a+gZqmE1CiVT8wyRpwIPue4f/YKqNfgHHhZ00AcfPho0xLr2eQ==
+  dependencies:
+    "@x402/core" "~2.27.0"
+    viem "^2.48.11"
+    zod "^3.24.2"
+
+"@x402/extensions@2.27.0":
+  version "2.27.0"
+  resolved "https://registry.yarnpkg.com/@x402/extensions/-/extensions-2.27.0.tgz#ec9376f827fcf62f72a3f60da02908ae75b78e51"
+  integrity sha512-eGBZZCTNtJsbzYoOe72Mfo/HN7Ir4i8+gmBUQ3ScrTiO91Q0bscO6LjGg2d3oJiFQ6g+YVXn+5fLxCEwoqgFsA==
+  dependencies:
+    "@noble/curves" "^1.9.0"
+    "@scure/base" "^1.2.6"
+    "@signinwithethereum/siwe" "^4.1.0"
+    "@x402/core" "~2.27.0"
+    ajv "^8.17.1"
+    jose "^5.9.6"
+    tweetnacl "^1.0.3"
+    viem "^2.48.11"
+    zod "^3.24.2"
+
+"@x402/svm@2.26.0":
+  version "2.26.0"
+  resolved "https://registry.yarnpkg.com/@x402/svm/-/svm-2.26.0.tgz#d42ffab1b356fae0c04f93c074e6fc5198914337"
+  integrity sha512-mQGqErpM9D0Z0CMH3JLiFlsFQymwwO8Y7ykCTujpI3jatO3d1Xp5RdO6m55gwoYkGqZb+xdr/hSQTb0sSa8PPQ==
+  dependencies:
+    "@noble/hashes" "^1.8.0"
+    "@solana-program/compute-budget" "^0.11.0"
+    "@solana-program/token" "^0.9.0"
+    "@solana-program/token-2022" "^0.6.1"
+    "@x402/core" "~2.26.0"
+
+"@x402/svm@2.27.0":
+  version "2.27.0"
+  resolved "https://registry.yarnpkg.com/@x402/svm/-/svm-2.27.0.tgz#178fa004dffac57121b57ccebd969da05a81d9b3"
+  integrity sha512-ObRKE5qAVit/oSdscfno3M52PX4PDV2VuyYJPOE4rIzR6fzHNRaAjRi9EgzU6otvYhVhm7ejiZbYlp1DEwMJag==
+  dependencies:
+    "@noble/hashes" "^1.8.0"
+    "@solana-program/compute-budget" "^0.11.0"
+    "@solana-program/token" "^0.9.0"
+    "@solana-program/token-2022" "^0.6.1"
+    "@x402/core" "~2.27.0"
+
 "@xhmikosr/archive-type@^7.0.0":
   version "7.0.0"
   resolved "https://registry.yarnpkg.com/@xhmikosr/archive-type/-/archive-type-7.0.0.tgz#74746a210b59d7d8a77aa69a422f0dae025b3798"
@@ -11519,6 +11633,16 @@ ajv@^8.0.0, ajv@^8.11.0, ajv@^8.8.2, ajv@^8.9.0:
     json-schema-traverse "^1.0.0"
     require-from-string "^2.0.2"
 
+ajv@^8.17.1:
+  version "8.20.0"
+  resolved "https://registry.yarnpkg.com/ajv/-/ajv-8.20.0.tgz#304b3636add88ba7d936760dd50ece006dea95f9"
+  integrity sha512-Thbli+OlOj+iMPYFBVBfJ3OmCAnaSyNn4M1vz9T6Gka5Jt9ba/HIR56joy65tY6kx/FCF5VXNB819Y7/GUrBGA==
+  dependencies:
+    fast-deep-equal "^3.1.3"
+    fast-uri "^3.0.1"
+    json-schema-traverse "^1.0.0"
+    require-from-string "^2.0.2"
+
 ansi-align@^3.0.0:
   version "3.0.1"
   resolved "https://registry.yarnpkg.com/ansi-align/-/ansi-align-3.0.1.tgz#0cdf12e111ace773a86e9a1fad1225c43cb19a59"
@@ -11617,7 +11741,7 @@ anymatch@^3.0.3, anymatch@^3.1.3, anymatch@~3.1.2:
     normalize-path "^3.0.0"
     picomatch "^2.0.4"
 
-apg-js@^4.3.0:
+apg-js@^4.3.0, apg-js@^4.4.0:
   version "4.4.0"
   resolved "https://registry.yarnpkg.com/apg-js/-/apg-js-4.4.0.tgz#09dcecab0731fbde233b9f2352fdd2d07e56b2cf"
   integrity sha512-fefmXFknJmtgtNEXfPwZKYkMFX4Fyeyz+fNF6JWp87biGOPslJbCBVU158zvKRZfHBKnJDy8CMM40oLFGkXT8Q==
@@ -18795,6 +18919,11 @@ jiti@^2.5.1:
   resolved "https://registry.yarnpkg.com/jiti/-/jiti-2.6.1.tgz#178ef2fc9a1a594248c20627cd820187a4d78d92"
   integrity sha512-ekilCSN1jwRvIbgeg/57YFh8qQDNbwDb9xT/qu2DAHbFFZUicIl4ygVaAvzveMhMVr3LnpSKTNnwt8PoOfmKhQ==
 
+jose@^5.9.6:
+  version "5.10.0"
+  resolved "https://registry.yarnpkg.com/jose/-/jose-5.10.0.tgz#c37346a099d6467c401351a9a0c2161e0f52c4be"
+  integrity sha512-s+3Al/p9g32Iq+oqXxkW//7jk2Vig6FF1CFqzVXoTUXt2qz89YWbL+OwS17NFYEvxC35n0FKeGO2LGYSxeM2Gg==
+
 jose@^6.2.0:
   version "6.2.13"
   resolved "https://registry.yarnpkg.com/jose/-/jose-6.2.13.tgz#4e16bf3cc81b5641ef5025cb2c9f61edfa92572f"
@@ -21106,6 +21235,21 @@ ox@0.14.57:
     "@noble/ciphers" "^1.3.0"
     "@noble/curves" "1.9.1"
     "@noble/hashes" "^1.8.0"
+    "@scure/bip32" "^1.7.0"
+    "@scure/bip39" "^1.6.0"
+    abitype "^1.2.3"
+    eventemitter3 "5.0.1"
+
+ox@0.16.4:
+  version "0.16.4"
+  resolved "https://registry.yarnpkg.com/ox/-/ox-0.16.4.tgz#d921c8fea5ae912a40cf7e07c792fd3f86263513"
+  integrity sha512-zqQ1ZM3uAe5oJwvkc14e+0++HU4gZwc2svTEqsHxVuBSlF9PQBVc6dIvukac0CaeB7SPaOwjDtmMAO5igq8gPw==
+  dependencies:
+    "@adraffy/ens-normalize" "^1.11.0"
+    "@noble/ciphers" "^1.3.0"
+    "@noble/curves" "1.9.1"
+    "@noble/hashes" "^1.8.0"
+    "@noble/post-quantum" "0.4.1"
     "@scure/bip32" "^1.7.0"
     "@scure/bip39" "^1.6.0"
     abitype "^1.2.3"
@@ -25714,10 +25858,10 @@ viem@>=2.29.0, viem@^2.1.1, viem@^2.19.2, viem@^2.21.41, viem@^2.21.53, viem@^2.
     ox "0.8.1"
     ws "8.18.2"
 
-viem@>=2.45.0, viem@^2.31.7, viem@^2.47.0:
-  version "2.57.10"
-  resolved "https://registry.yarnpkg.com/viem/-/viem-2.57.10.tgz#501487ed50c63858b135d9a214b1166ffddd8a5d"
-  integrity sha512-gQ6aELkfwvJDeWObxdOwWIQw8coUJhKhXDbyXCMOzzopU1F8s5Xs4l1HWQ4uaXa/uJ1/3uz8DiBU+RozllxPhw==
+viem@>=2.55.13, viem@^2.48.11:
+  version "2.58.13"
+  resolved "https://registry.yarnpkg.com/viem/-/viem-2.58.13.tgz#6c041edb215391361b9ff9f9af355f4ccfb3dbaa"
+  integrity sha512-EyAq2yJNBdXH7pi3kmpzwEq0cAScNbAj65YqAfF9/8YvckDroqVAaYJQw411mYIiMq37Eo6YMIE2PEW2M4iqHA==
   dependencies:
     "@noble/curves" "1.9.1"
     "@noble/hashes" "1.8.0"
@@ -25725,8 +25869,8 @@ viem@>=2.45.0, viem@^2.31.7, viem@^2.47.0:
     "@scure/bip39" "1.6.0"
     abitype "1.2.3"
     isows "1.0.7"
-    ox "0.14.57"
-    ws "8.21.0"
+    ox "0.16.4"
+    ws "8.23.1"
 
 viem@^1.21.4:
   version "1.21.4"
@@ -25741,6 +25885,20 @@ viem@^1.21.4:
     abitype "0.9.8"
     isows "1.0.3"
     ws "8.13.0"
+
+viem@^2.31.7, viem@^2.47.0:
+  version "2.57.10"
+  resolved "https://registry.yarnpkg.com/viem/-/viem-2.57.10.tgz#501487ed50c63858b135d9a214b1166ffddd8a5d"
+  integrity sha512-gQ6aELkfwvJDeWObxdOwWIQw8coUJhKhXDbyXCMOzzopU1F8s5Xs4l1HWQ4uaXa/uJ1/3uz8DiBU+RozllxPhw==
+  dependencies:
+    "@noble/curves" "1.9.1"
+    "@noble/hashes" "1.8.0"
+    "@scure/bip32" "1.7.0"
+    "@scure/bip39" "1.6.0"
+    abitype "1.2.3"
+    isows "1.0.7"
+    ox "0.14.57"
+    ws "8.21.0"
 
 vite-node@2.1.4:
   version "2.1.4"
@@ -26300,6 +26458,11 @@ ws@8.21.0:
   resolved "https://registry.yarnpkg.com/ws/-/ws-8.21.0.tgz#012e413fc07429945121b0c153158c4343086951"
   integrity sha512-Vsp28b7DRcimFQvrqu2Wek3z1iYxDCWqHYB8Qsnk/S4RfaCQzPGPyBNuVjJV3cd6UiKtUtp6sNM77gWvzcCH+g==
 
+ws@8.23.1:
+  version "8.23.1"
+  resolved "https://registry.yarnpkg.com/ws/-/ws-8.23.1.tgz#7e32c1948f0a77872fa2fd0580970683986b5fdc"
+  integrity sha512-1rzWDSN0NOi3tpwgHsQExjWRoKUGtjCkJ2gZRaaRtzhYLboMytOI9pj9PU7yCgY37auqdd4OyLofZDbkeuZmPA==
+
 ws@^7.4.6, ws@^7.5.1:
   version "7.5.10"
   resolved "https://registry.yarnpkg.com/ws/-/ws-7.5.10.tgz#58b5c20dc281633f6c19113f39b349bd8bd558d9"
@@ -26506,7 +26669,7 @@ zod@^3.21.4, zod@^3.22.4, zod@^3.23.8:
   resolved "https://registry.yarnpkg.com/zod/-/zod-3.25.75.tgz#8ff9be2fbbcb381a9236f9f74a8879ca29dcc504"
   integrity sha512-OhpzAmVzabPOL6C3A3gpAifqr9MqihV/Msx3gor2b2kviCgcb+HM9SEOpMWwwNp9MRunWnhtAKUoo0AHhjyPPg==
 
-zod@^3.25.76:
+zod@^3.24.2, zod@^3.25.76:
   version "3.25.76"
   resolved "https://registry.yarnpkg.com/zod/-/zod-3.25.76.tgz#26841c3f6fd22a6a2760e7ccb719179768471e34"
   integrity sha512-gzUt/qt81nXsFGKIFcC3YnfEAx5NkunCfnDlvuBSSFS02bcXu4Lmea0AFIUwbLWxWPx3d9p8S5QoaujKcNQxcQ==
