@@ -154,6 +154,42 @@ export const waitForRpc = async (
   }
 };
 
+const NETWORK_CODES = new Set([
+  "ETIMEDOUT",
+  "ECONNRESET",
+  "ECONNREFUSED",
+  "ENETUNREACH",
+  "EAI_AGAIN",
+  "TIMEOUT",
+  "NETWORK_ERROR",
+]);
+
+// True for a failure to reach the RPC. A contract revert (CALL_EXCEPTION, e.g.
+// the 24-hour cooldown) is not one, so it is never retried.
+export const isNetworkError = (error: unknown): boolean => {
+  const code = (error as { code?: unknown } | null)?.code;
+  return typeof code === "string" && NETWORK_CODES.has(code);
+};
+
+// Runs `run` again when it fails to reach the RPC. Safe because a request
+// already mined makes the next one revert on the cooldown, which ends the loop.
+export const retryOnNetworkError = async <T>(
+  run: () => Promise<T>,
+  { attempts = 4, delayMs = 5_000 } = {}
+): Promise<T> => {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await run();
+    } catch (error) {
+      if (attempt >= attempts || !isNetworkError(error)) {
+        throw error;
+      }
+      console.log(`RPC connection failed (attempt ${attempt} of ${attempts}); retrying in ${delayMs} ms`);
+      await new Promise((resolve) => setTimeout(resolve, delayMs));
+    }
+  }
+};
+
 // IMPORTANT: Do NOT wrap this function in try-catch. Errors must bubble up
 // so that Lambda fails and triggers the CloudWatch alarm for alerting.
 export const runAutoCredits = async (useEnv: boolean = false): Promise<{ statusCode: number; body: string }> => {
