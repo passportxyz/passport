@@ -3,7 +3,15 @@ import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { FetchRequest } from "ethers";
-import { AutoCreditsError, configFromEnv, describeError, redactRpcUrl, redactUrls, waitForRpc } from "./index";
+import {
+  AutoCreditsError,
+  configFromEnv,
+  describeError,
+  redactRpcUrl,
+  redactUrls,
+  retryOnNetworkError,
+  waitForRpc,
+} from "./index";
 
 const SECRETS = ["SECRETKEY", "QSECRET", "hunter2"];
 const assertNoSecrets = (text: string) => {
@@ -135,5 +143,53 @@ describe("waitForRpc", () => {
         return true;
       }
     );
+  });
+});
+
+describe("retryOnNetworkError", () => {
+  const fail = (code: string) => Object.assign(new Error(code), { code });
+
+  it("retries a network failure, then returns the result", async () => {
+    let calls = 0;
+    const result = await retryOnNetworkError(
+      async () => {
+        calls++;
+        if (calls < 3) throw fail(calls === 1 ? "ETIMEDOUT" : "TIMEOUT");
+        return "done";
+      },
+      { attempts: 4, delayMs: 1 }
+    );
+    assert.equal(result, "done");
+    assert.equal(calls, 3);
+  });
+
+  it("does not retry a contract revert such as the cooldown", async () => {
+    let calls = 0;
+    await assert.rejects(
+      retryOnNetworkError(
+        async () => {
+          calls++;
+          throw fail("CALL_EXCEPTION");
+        },
+        { attempts: 4, delayMs: 1 }
+      ),
+      /CALL_EXCEPTION/
+    );
+    assert.equal(calls, 1);
+  });
+
+  it("gives up after the last attempt", async () => {
+    let calls = 0;
+    await assert.rejects(
+      retryOnNetworkError(
+        async () => {
+          calls++;
+          throw fail("ECONNRESET");
+        },
+        { attempts: 3, delayMs: 1 }
+      ),
+      /ECONNRESET/
+    );
+    assert.equal(calls, 3);
   });
 });
