@@ -125,6 +125,35 @@ export const redactUrls = (text: string): string =>
 export const describeError = (error: unknown): string =>
   redactUrls(inspect(error, { depth: 8, breakLength: Infinity }));
 
+// A fresh Cloud Run job instance cannot open outbound connections for its
+// first seconds (seen 2026-12-14: every connect timed out, then the retry
+// worked). Waits until the RPC answers eth_chainId, before anything is sent.
+export const waitForRpc = async (
+  rpcUrl: string,
+  { attempts = 8, delayMs = 3_000, timeoutMs = 5_000 } = {}
+): Promise<void> => {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      const response = await fetch(rpcUrl, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "eth_chainId", params: [] }),
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+      if (response.ok) {
+        return;
+      }
+      throw new AutoCreditsError(`RPC answered HTTP ${response.status}`);
+    } catch (error) {
+      if (attempt >= attempts) {
+        throw new AutoCreditsError(`RPC unreachable after ${attempts} attempts: ${describeError(error)}`);
+      }
+      console.log(`RPC not reachable yet (attempt ${attempt} of ${attempts}); retrying in ${delayMs} ms`);
+      await new Promise((resolve) => setTimeout(resolve, delayMs));
+    }
+  }
+};
+
 // IMPORTANT: Do NOT wrap this function in try-catch. Errors must bubble up
 // so that Lambda fails and triggers the CloudWatch alarm for alerting.
 export const runAutoCredits = async (useEnv: boolean = false): Promise<{ statusCode: number; body: string }> => {
