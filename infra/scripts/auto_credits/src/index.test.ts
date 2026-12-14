@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { FetchRequest } from "ethers";
-import { AutoCreditsError, configFromEnv, describeError, redactRpcUrl, redactUrls } from "./index";
+import { AutoCreditsError, configFromEnv, describeError, redactRpcUrl, redactUrls, waitForRpc } from "./index";
 
 const SECRETS = ["SECRETKEY", "QSECRET", "hunter2"];
 const assertNoSecrets = (text: string) => {
@@ -98,5 +98,42 @@ describe("redaction", () => {
     } finally {
       server.close();
     }
+  });
+});
+
+describe("waitForRpc", () => {
+  const serve = async (statuses: number[]) => {
+    let calls = 0;
+    const server = createServer((_request, response) => {
+      const status = statuses[Math.min(calls, statuses.length - 1)];
+      calls++;
+      response.writeHead(status, { "content-type": "application/json" });
+      response.end('{"jsonrpc":"2.0","id":1,"result":"0x1"}');
+    });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const { port } = server.address() as AddressInfo;
+    return { url: `http://127.0.0.1:${port}/v2/SECRETKEY`, calls: () => calls, close: () => server.close() };
+  };
+
+  it("returns once the RPC answers, after earlier failures", async () => {
+    const rpc = await serve([503, 503, 200]);
+    try {
+      await waitForRpc(rpc.url, { attempts: 5, delayMs: 1, timeoutMs: 1_000 });
+      assert.equal(rpc.calls(), 3);
+    } finally {
+      rpc.close();
+    }
+  });
+
+  it("gives up after the last attempt without logging the URL's key", async () => {
+    await assert.rejects(
+      waitForRpc("http://127.0.0.1:9/v2/SECRETKEY", { attempts: 2, delayMs: 1, timeoutMs: 500 }),
+      (error) => {
+        assert.ok(error instanceof AutoCreditsError);
+        assert.match(error.message, /after 2 attempts/);
+        assertNoSecrets(error.message);
+        return true;
+      }
+    );
   });
 });
