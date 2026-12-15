@@ -63,10 +63,17 @@ const SIGN_IN_FAILED = "We couldn't sign you in. Please try again.";
 // as the wallet approves (wagmi injected onAccountsChanged → onConnect), so connecting the generic
 // `injected` connector as well would leave two connections for one wallet, and disconnecting either
 // revokes the site's MetaMask permission for both. `injected` is the fallback.
-const findBrowserWalletConnector = async (connectors: readonly Connector[]): Promise<Connector | undefined> => {
+// `walletRdns` is the wallet the user picked in WaaP's window. wagmi names each EIP-6963 connector by
+// its rdns, so it is an exact match even with several extensions installed.
+const findBrowserWalletConnector = async (
+  connectors: readonly Connector[],
+  walletRdns?: string
+): Promise<Connector | undefined> => {
   const ethereum =
     typeof window === "undefined" ? undefined : (window as { ethereum?: { isMetaMask?: boolean } }).ethereum;
   const announced = connectors.filter((c) => c.type === "injected" && c.id !== "injected" && !isWaaPConnector(c));
+  const picked = walletRdns ? announced.find((c) => c.id === walletRdns) : undefined;
+  if (picked) return picked;
   if (ethereum) {
     for (const connector of announced) {
       if ((await connector.getProvider().catch(() => undefined)) === ethereum) return connector;
@@ -265,7 +272,7 @@ const useLoginFlowState = (): LoginFlowState => {
                   "WalletConnect sign-in isn't available yet. Use a browser wallet such as MetaMask."
                 );
               }
-              const browserWallet = await findBrowserWalletConnector(connectors);
+              const browserWallet = await findBrowserWalletConnector(connectors, e.walletRdns);
               if (!browserWallet) throw new SignInError("No browser wallet found.");
               await connectAsync({ connector: browserWallet });
             }
