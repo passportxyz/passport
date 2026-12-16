@@ -65,8 +65,6 @@ export const ReverifyStampsModal = ({ isOpen, onClose }: ExpiredStampModalProps)
     }
   };
 
-  const indicateError = (platform: PLATFORM_ID | "EVMBulkVerify") => errorToast(platform);
-
   const reverifyStamps = async () => {
     setIsReverifyingStamps(true);
 
@@ -91,11 +89,19 @@ export const ReverifyStampsModal = ({ isOpen, onClose }: ExpiredStampModalProps)
       }
     });
 
-    await claimCredentials(handleClaimStep, indicateError, [evmStampClaim, ...stampClaims]);
+    let failed = false;
+    await claimCredentials(
+      handleClaimStep,
+      (platform) => {
+        failed = true;
+        errorToast(platform);
+      },
+      [evmStampClaim, ...stampClaims]
+    );
 
     setIsReverifyingStamps(false);
     onClose();
-    successToast();
+    if (!failed) successToast();
   };
 
   const handleNextClick = () => {
