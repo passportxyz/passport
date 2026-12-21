@@ -41,7 +41,11 @@ jobs:
       docker_tag: ${{ steps.ref.outputs.docker_tag }}
       refspec: ${{ steps.ref.outputs.refspec }}
 
+  # Staging on GCP skips the tests and this build: ci.yml runs the tests on the
+  # same push, and the GCP publish builds the sites itself before it touches
+  # them. Production keeps both, and so does S3, which takes this build.
   run-tests:
+    if: ${{ vars.AWS_DEPLOY_ENABLED == 'true' || github.event.inputs.environment == 'production' }}
     runs-on: ubuntu-latest
 
     steps:
@@ -60,6 +64,7 @@ jobs:
 
   build-ui:
     name: Build UI
+    if: ${{ vars.AWS_DEPLOY_ENABLED == 'true' || github.event.inputs.environment == 'production' }}
     needs: [ref]
     uses: ./.github/workflows/sync_to_s3_generic_build_app.yml
     secrets: inherit
@@ -78,14 +83,14 @@ jobs:
       refspec: ${{ needs.ref.outputs.refspec }}
       environment: ${{ github.event.inputs.environment || 'staging' }}
 
-  # The app goes to GCP after the tests and build, and after S3 when AWS is on;
+  # The app goes to GCP after the jobs above that run, S3 included when AWS is on;
   # GCP_DEPLOY_ENABLED (production) or GCP_STAGING_DEPLOY_ENABLED (staging)
   # unset skips it. Staging takes the embed popup too: no other workflow
   # publishes it there on a push.
   push-ui-gcp:
     name: Publish UI to GCP
     needs: [ref, run-tests, build-ui, push-ui]
-    if: ${{ !cancelled() && !failure() && needs.ref.result == 'success' && needs.run-tests.result == 'success' && needs.build-ui.result == 'success' && (((github.event.inputs.environment || 'staging') == 'production' && vars.GCP_DEPLOY_ENABLED == 'true') || ((github.event.inputs.environment || 'staging') == 'staging' && vars.GCP_STAGING_DEPLOY_ENABLED == 'true')) }}
+    if: ${{ !cancelled() && !failure() && needs.ref.result == 'success' && (github.event.inputs.environment != 'production' || (needs.run-tests.result == 'success' && needs.build-ui.result == 'success')) && (((github.event.inputs.environment || 'staging') == 'production' && vars.GCP_DEPLOY_ENABLED == 'true') || ((github.event.inputs.environment || 'staging') == 'staging' && vars.GCP_STAGING_DEPLOY_ENABLED == 'true')) }}
     uses: ./.github/workflows/gcp_deploy_generic.yml
     secrets:
       COREINFRAAPPPRIVATEKEY: ${{ secrets.COREINFRAAPPPRIVATEKEY }}

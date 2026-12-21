@@ -139,8 +139,11 @@ jobs:
           OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
           CLOUDFLARE_API_TOKEN: ${{ env.CLOUDFLARE_API_TOKEN }}
 
+  # S3 takes these builds, and production checks them before the approval.
+  # Staging on GCP needs neither: this workflow doesn't publish its sites.
   build_app:
     name: Build App
+    if: ${{ vars.AWS_DEPLOY_ENABLED == 'true' || inputs.environment == 'production' }}
     uses: ./.github/workflows/sync_to_s3_generic_build_app.yml
     secrets: inherit
     with:
@@ -149,6 +152,7 @@ jobs:
 
   build_embed:
     name: Build Embed
+    if: ${{ vars.AWS_DEPLOY_ENABLED == 'true' || inputs.environment == 'production' }}
     uses: ./.github/workflows/sync_to_s3_generic_build_embed.yml
     secrets: inherit
     with:
