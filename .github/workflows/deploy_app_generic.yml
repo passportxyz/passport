@@ -18,6 +18,14 @@ on:
         options:
           - staging
           - production
+
+# One publish per environment at a time, so an older build never lands after a
+# newer one. A running publish is never cancelled; of those waiting, GitHub
+# keeps the newest.
+concurrency:
+  group: passport-ui-${{ github.event.inputs.environment || 'staging' }}
+  cancel-in-progress: false
+
 jobs:
   ref:
     name: Load Commit Ref
@@ -61,7 +69,7 @@ jobs:
 
   push-ui:
     name: Push UI to S3
-    # AWS_DEPLOY_ENABLED unset skips the S3 push (production runs on GCP).
+    # AWS_DEPLOY_ENABLED unset skips the S3 push (the sites run on GCP).
     if: ${{ vars.AWS_DEPLOY_ENABLED == 'true' }}
     needs: [ref, build-ui, run-tests]
     uses: ./.github/workflows/sync_to_s3_generic_push_app.yml
@@ -70,22 +78,26 @@ jobs:
       refspec: ${{ needs.ref.outputs.refspec }}
       environment: ${{ github.event.inputs.environment || 'staging' }}
 
-  # The production app goes to GCP after the tests and build, and after S3
-  # when AWS is on; GCP_DEPLOY_ENABLED unset skips it.
+  # The app goes to GCP after the tests and build, and after S3 when AWS is on;
+  # GCP_DEPLOY_ENABLED (production) or GCP_STAGING_DEPLOY_ENABLED (staging)
+  # unset skips it. Staging takes the embed popup too: no other workflow
+  # publishes it there on a push.
   push-ui-gcp:
     name: Publish UI to GCP
     needs: [ref, run-tests, build-ui, push-ui]
-    if: ${{ !cancelled() && !failure() && needs.ref.result == 'success' && needs.run-tests.result == 'success' && needs.build-ui.result == 'success' && github.event.inputs.environment == 'production' && vars.GCP_DEPLOY_ENABLED == 'true' }}
+    if: ${{ !cancelled() && !failure() && needs.ref.result == 'success' && needs.run-tests.result == 'success' && needs.build-ui.result == 'success' && (((github.event.inputs.environment || 'staging') == 'production' && vars.GCP_DEPLOY_ENABLED == 'true') || ((github.event.inputs.environment || 'staging') == 'staging' && vars.GCP_STAGING_DEPLOY_ENABLED == 'true')) }}
     uses: ./.github/workflows/gcp_deploy_generic.yml
     secrets:
       COREINFRAAPPPRIVATEKEY: ${{ secrets.COREINFRAAPPPRIVATEKEY }}
     with:
       refspec: ${{ needs.ref.outputs.refspec }}
+      environment: ${{ github.event.inputs.environment == 'production' && 'prod' || 'staging' }}
       app: true
+      embed_popup: ${{ github.event.inputs.environment != 'production' }}
 
   deploys-off:
     name: Nothing deploys
-    if: ${{ vars.AWS_DEPLOY_ENABLED != 'true' && !(github.event.inputs.environment == 'production' && vars.GCP_DEPLOY_ENABLED == 'true') }}
+    if: ${{ vars.AWS_DEPLOY_ENABLED != 'true' && !(((github.event.inputs.environment || 'staging') == 'production' && vars.GCP_DEPLOY_ENABLED == 'true') || ((github.event.inputs.environment || 'staging') == 'staging' && vars.GCP_STAGING_DEPLOY_ENABLED == 'true')) }}
     runs-on: ubuntu-latest
     steps:
-      - run: echo "::notice::Nothing deploys. The S3 push runs only while the repository variable AWS_DEPLOY_ENABLED is 'true'; the GCP publish runs only for production, while GCP_DEPLOY_ENABLED is 'true'."
+      - run: echo "::notice::Nothing deploys. The S3 push runs only while the repository variable AWS_DEPLOY_ENABLED is 'true'; the GCP publish runs for production while GCP_DEPLOY_ENABLED is 'true', and for staging while GCP_STAGING_DEPLOY_ENABLED is 'true'."
