@@ -47,7 +47,11 @@ export const WaaPConfig: InitWaaPOptions = {
 // SDK just reports the choice, so Passport connects that wallet itself (useLoginFlow).
 export class ExternalWalletLoginError extends Error {
   override name = "ExternalWalletLoginError";
-  constructor(readonly loginMethod: "injected" | "walletconnect") {
+  // `walletRdns`: the EIP-6963 id of the browser wallet picked in WaaP's window, when the SDK knows it.
+  constructor(
+    readonly loginMethod: "injected" | "walletconnect",
+    readonly walletRdns?: string
+  ) {
     super(`An external wallet (${loginMethod}) was chosen in the Human Wallet login`);
   }
 }
@@ -111,7 +115,7 @@ export default function WaaPConnector(options?: InitWaaPOptions) {
             throw error;
           }
           if (loginMethod === "injected" || loginMethod === "walletconnect") {
-            throw new ExternalWalletLoginError(loginMethod);
+            throw new ExternalWalletLoginError(loginMethod, provider.getSelectedInjectedWalletInfo?.()?.rdns);
           }
         }
 
