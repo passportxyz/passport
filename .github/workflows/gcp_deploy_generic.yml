@@ -1,11 +1,12 @@
 name: Library - Deploy to GCP
 
-# Deploys one commit to Passport's GCP project through passportxyz/core-infra's
-# workflows, which hold the GCP credentials: build the images, deploy each
-# service stack with the new digest, then publish the static sites. Callers run
-# it only for production, once the release is approved (and after AWS when
-# AWS_DEPLOY_ENABLED is "true"), and only when the repository variable
-# GCP_DEPLOY_ENABLED is "true".
+# Deploys one commit to Passport's GCP prod or staging project through
+# passportxyz/core-infra's workflows, which hold the GCP credentials: build the
+# images, deploy each service stack with the new digest, then publish the
+# static sites. Callers run it for production once the release is approved (and
+# after AWS when AWS_DEPLOY_ENABLED is "true"), and only when the repository
+# variable GCP_DEPLOY_ENABLED is "true"; for staging, only when
+# GCP_STAGING_DEPLOY_ENABLED is "true".
 #
 # Needs a GitHub App installed on passportxyz/core-infra only, with Actions read
 # and write (and the Metadata read that comes with it) and nothing else. Each
@@ -28,8 +29,12 @@ on:
         description: "The commit to deploy (a full or short SHA)"
         type: string
         required: true
+      environment:
+        description: "prod or staging"
+        type: string
+        required: true
       backends:
-        description: "Build and deploy iam, embed and the scheduled jobs"
+        description: "Build and deploy iam, embed and, in prod, the scheduled jobs"
         type: boolean
         default: false
       app:
@@ -60,7 +65,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           REFSPEC: ${{ inputs.refspec }}
+          ENVIRONMENT: ${{ inputs.environment }}
         run: |
+          case "$ENVIRONMENT" in
+            prod | staging) ;;
+            *) echo "::error::environment must be prod or staging, not '$ENVIRONMENT'" >&2; exit 1 ;;
+          esac
           sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/$REFSPEC" --jq .sha)
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
     outputs:
@@ -75,6 +85,7 @@ jobs:
     timeout-minutes: 180
     env:
       SHA: ${{ needs.ref.outputs.sha }}
+      ENVIRONMENT: ${{ inputs.environment }}
     steps:
       # The helper comes from the workflow's own revision; the commit being
       # deployed may predate it.
@@ -105,10 +116,12 @@ jobs:
         run: |
           s=.github/scripts/core-infra.sh
           services=(iam embed)
-          # A scheduled job is built once its Dockerfile is in the deployed commit.
+          # A scheduled job is built once its Dockerfile is in the deployed commit. Staging runs none.
           jobs=()
-          [ -f src/infra/scripts/verifier_sweep/Dockerfile ] && jobs+=(sweeper)
-          [ -f src/infra/scripts/auto_credits/Dockerfile ] && jobs+=(auto-credits)
+          if [ "$ENVIRONMENT" = prod ]; then
+            [ -f src/infra/scripts/verifier_sweep/Dockerfile ] && jobs+=(sweeper)
+            [ -f src/infra/scripts/auto_credits/Dockerfile ] && jobs+=(auto-credits)
+          fi
           declare -A run
           failed=0
           for service in "${services[@]}" "${jobs[@]}"; do
@@ -153,7 +166,7 @@ jobs:
           runs=()
           failed=0
           for ((i = 0; i < ${#stacks[@]}; i += 2)); do
-            if id=$("$s" dispatch gcp-deploy-infra.yml "${stacks[i]}" command=up "${stacks[i + 1]}"); then
+            if id=$("$s" dispatch gcp-deploy-infra.yml "environment=$ENVIRONMENT" "${stacks[i]}" command=up "${stacks[i + 1]}"); then
               runs+=("$id")
             else
               failed=1
@@ -172,6 +185,7 @@ jobs:
     timeout-minutes: 120
     env:
       SHA: ${{ needs.ref.outputs.sha }}
+      ENVIRONMENT: ${{ inputs.environment }}
       APP: ${{ inputs.app }}
       EMBED_POPUP: ${{ inputs.embed_popup }}
     steps:
@@ -199,7 +213,7 @@ jobs:
           runs=()
           failed=0
           for site in "${sites[@]}"; do
-            if id=$("$s" dispatch gcp-deploy-site.yml "site=$site" "ref=$SHA"); then
+            if id=$("$s" dispatch gcp-deploy-site.yml "site=$site" "ref=$SHA" "environment=$ENVIRONMENT"); then
               runs+=("$id")
             else
               failed=1

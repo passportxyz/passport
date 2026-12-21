@@ -16,6 +16,7 @@ on:
       - "yarn.lock"
       - ".github/workflows/build_and_deploy_staging.yml"
       - ".github/workflows/build_and_deploy_generic.yml"
+      - ".github/workflows/gcp_deploy_generic.yml"
   workflow_dispatch:
     inputs:
       commit:
