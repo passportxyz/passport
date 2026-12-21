@@ -1,7 +1,7 @@
 name: Build and Deploy API to Staging
 on:
   # A merge that touches the iam or embed services, the packages their images
-  # build from, or the infra starts a staging deploy, which waits for approval.
+  # build from, or the infra deploys to staging once the tests pass.
   # The app and embed-popup deploy on their own; production stays on the release workflow.
   push:
     branches: [main]

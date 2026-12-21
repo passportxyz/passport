@@ -22,7 +22,8 @@ permissions:
 # Production and staging run on GCP. Every job that touches AWS (ECR, Pulumi) runs only
 # while the repository variable AWS_DEPLOY_ENABLED is "true", so AWS can be
 # switched back on during the rollback hold without a code change. The approval
-# still gates the GCP deploy, and is skipped when nothing would deploy.
+# gates production and every AWS deploy. Staging on GCP has none: a run left
+# waiting for one held up every later staging deploy.
 jobs:
   verify_image_ecr:
     name: Verify given image tag exists in ECR
@@ -136,7 +137,7 @@ jobs:
   deploy_confirm:
     name: Review Approval Pending
     needs: [deploy_preview]
-    if: ${{ !cancelled() && !failure() && (vars.AWS_DEPLOY_ENABLED == 'true' || (inputs.environment == 'production' && vars.GCP_DEPLOY_ENABLED == 'true') || (inputs.environment == 'staging' && vars.GCP_STAGING_DEPLOY_ENABLED == 'true')) }}
+    if: ${{ !cancelled() && !failure() && (vars.AWS_DEPLOY_ENABLED == 'true' || (inputs.environment == 'production' && vars.GCP_DEPLOY_ENABLED == 'true')) }}
     runs-on: ubuntu-latest
     environment: ${{ inputs.environment }}
     steps:
@@ -192,13 +193,14 @@ jobs:
           OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
           CLOUDFLARE_API_TOKEN: ${{ env.CLOUDFLARE_API_TOKEN }}
 
-  # The services only, once approved, and after AWS when AWS is on;
+  # The services only: production once approved, staging without an approval
+  # unless AWS is on; both after AWS when AWS is on.
   # GCP_DEPLOY_ENABLED (production) or GCP_STAGING_DEPLOY_ENABLED (staging)
   # unset skips it.
   deploy_gcp:
     name: Deploy to GCP
     needs: [deploy_confirm, deploy_backends]
-    if: ${{ !cancelled() && !failure() && needs.deploy_confirm.result == 'success' && ((inputs.environment == 'production' && vars.GCP_DEPLOY_ENABLED == 'true') || (inputs.environment == 'staging' && vars.GCP_STAGING_DEPLOY_ENABLED == 'true')) }}
+    if: ${{ !cancelled() && !failure() && ((inputs.environment == 'production' && vars.GCP_DEPLOY_ENABLED == 'true' && needs.deploy_confirm.result == 'success') || (inputs.environment == 'staging' && vars.GCP_STAGING_DEPLOY_ENABLED == 'true' && (needs.deploy_confirm.result == 'success' || vars.AWS_DEPLOY_ENABLED != 'true'))) }}
     uses: ./.github/workflows/gcp_deploy_generic.yml
     secrets:
       COREINFRAAPPPRIVATEKEY: ${{ secrets.COREINFRAAPPPRIVATEKEY }}
