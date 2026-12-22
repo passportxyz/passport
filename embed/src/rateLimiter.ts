@@ -61,14 +61,22 @@ export async function apiKeyRateLimit(req: Request, _res: Response): Promise<num
   const rateLimit = Number.parseFloat(cachedRateLimit);
 
   if (Number.isNaN(rateLimit)) {
-    const { data } = await axios.get<RateLimitResponse>(
-      `${process.env.SCORER_ENDPOINT}/internal/embed/validate-api-key`,
-      {
+    let data: RateLimitResponse;
+    try {
+      ({ data } = await axios.get<RateLimitResponse>(`${process.env.SCORER_ENDPOINT}/internal/embed/validate-api-key`, {
         headers: {
           "X-API-KEY": apiKey,
         },
+      }));
+    } catch (error) {
+      // The scorer rejects an unknown or revoked key with a 401 / 403. That is the
+      // caller's problem, not ours, so report it as such instead of a generic 500
+      const status = axios.isAxiosError(error) ? error.response?.status : undefined;
+      if (status === 401 || status === 403) {
+        throw new ApiError("Invalid API key", "401_UNAUTHORIZED");
       }
-    );
+      throw error;
+    }
 
     const rateLimit = parseRateLimit(data.embed_rate_limit);
 

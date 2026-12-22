@@ -37,6 +37,24 @@ import { ApiError } from "../../identity/dist/esm/serverUtils/apiError.js";
 
 const apiKey = process.env.SCORER_API_KEY as string;
 
+// The scorer answers a request it cannot act on (most often an unknown scorer id)
+// with a 400 or 404. That is a bad request from the caller, so pass it on as a 400
+// with the scorer's own reason instead of a 500. Anything else, including a 401 on
+// our own SCORER_API_KEY, is still a server error.
+function handleScorerError(error: unknown): never {
+  if (axios.isAxiosError(error)) {
+    const status = error.response?.status;
+    if (status === 400 || status === 404) {
+      const data = error.response?.data as { detail?: unknown; message?: unknown } | undefined;
+      const reason = [data?.detail, data?.message].find(
+        (value): value is string => typeof value === "string" && value.length > 0
+      );
+      throw new ApiError(reason || "Invalid scorerId", "400_BAD_REQUEST");
+    }
+  }
+  return handleAxiosError(error, "Scorer Embed API", InternalApiError, [apiKey]);
+}
+
 export const addStampsAndGetScore = async ({
   address,
   scorerId,
@@ -68,7 +86,7 @@ export const addStampsAndGetScore = async ({
 
     return scorerResponse.data.score;
   } catch (error) {
-    handleAxiosError(error, "Scorer Embed API", InternalApiError, [apiKey]);
+    handleScorerError(error);
   }
 };
 
@@ -96,7 +114,7 @@ export const getScore = async ({
 
     return scorerResponse.data.score;
   } catch (error) {
-    handleAxiosError(error, "Scorer Embed API", InternalApiError, [apiKey]);
+    handleScorerError(error);
   }
 };
 
