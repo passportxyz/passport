@@ -19,6 +19,23 @@ jest.mock(
 
 jest.mock("axios");
 const mockedAxios = axios as jest.Mocked<typeof axios>;
+const actualAxios = jest.requireActual<typeof axios>("axios");
+mockedAxios.isAxiosError.mockImplementation(actualAxios.isAxiosError as any);
+
+const scorerError = (status: number) =>
+  new actualAxios.AxiosError(
+    `Request failed with status code ${status}`,
+    "ERR_BAD_REQUEST",
+    undefined,
+    {},
+    {
+      status,
+      statusText: "",
+      data: { detail: "Unauthorized" },
+      headers: {},
+      config: {} as any,
+    }
+  );
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -68,5 +85,26 @@ describe("apiKeyRateLimit", () => {
       data: { some_other_key: "100/10m" },
     });
     await expect(apiKeyRateLimit(req, res)).rejects.toThrow();
+  });
+
+  it.each([401, 403])("throws a 401 ApiError when the scorer rejects the API key with %i", async (status) => {
+    mockedAxios.get.mockRejectedValueOnce(scorerError(status));
+    await expect(apiKeyRateLimit(req, res)).rejects.toMatchObject({
+      name: "ApiError",
+      message: "Invalid API key",
+      statusCode: 401,
+    });
+  });
+
+  it("rethrows other scorer failures unchanged", async () => {
+    const error = scorerError(500);
+    mockedAxios.get.mockRejectedValueOnce(error);
+    await expect(apiKeyRateLimit(req, res)).rejects.toBe(error);
+  });
+
+  it("rethrows errors that are not scorer responses unchanged", async () => {
+    const error = new Error("connect ECONNREFUSED");
+    mockedAxios.get.mockRejectedValueOnce(error);
+    await expect(apiKeyRateLimit(req, res)).rejects.toBe(error);
   });
 });
