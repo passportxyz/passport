@@ -31,8 +31,8 @@ export const useAutoVerification = () => {
       datadogLogs.logger.info("Initiating automatic stamp verification", { address });
 
       initiateVerification(address, dbAccessToken)
-        .then(() => {
-          datadogLogs.logger.info("Auto verification completed successfully", { address });
+        .then((succeeded) => {
+          if (succeeded) datadogLogs.logger.info("Auto verification completed successfully", { address });
         })
         .catch((error) => {
           console.error("Auto verification failed:", error);

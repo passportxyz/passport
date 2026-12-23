@@ -195,10 +195,6 @@ export const StampClaimingContextProvider = ({ children }: { children: any }) =>
                 []
               : [];
 
-          if (verifiedCredentials.length === 0) {
-            indicateError(platformId);
-          }
-
           const stampPatches: StampPatch[] = selectedProviders.map((provider: PROVIDER_ID) => {
             const cred = verifiedCredentials.find((cred: any) => cred.record?.type === provider);
             if (cred) return { provider, credential: cred.credential as VerifiableCredential };
@@ -206,11 +202,13 @@ export const StampClaimingContextProvider = ({ children }: { children: any }) =>
           });
 
           await handlePatchStamps(stampPatches);
+          if (verifiedCredentials.length === 0) indicateError(platformId);
         } else {
           datadogLogs.logger.error("Request for claiming stamp for invalid platform", { platform: platformId });
         }
       } catch (e) {
         datadogLogs.logger.error("Verification Error", { error: e, platform: platformGroups[i] });
+        indicateError(platformGroups[i].platformId);
       }
     }
     setStatus(StampClaimProgressStatus.Idle);

@@ -261,7 +261,9 @@ export const GenericPlatform = ({
 
       await handlePatchStamps(stampPatches);
 
-      datadogLogs.logger.info("Successfully saved Stamp", { platform: platform.platformId });
+      if (stampPatches.length > 0) {
+        datadogLogs.logger.info("Successfully saved Stamp", { platform: platform.platformId });
+      }
       // grab all providers who are verified from the verify response
       const actualVerifiedProviders = platformProviderIds.filter(
         (providerId: any) =>
