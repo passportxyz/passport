@@ -50,7 +50,10 @@ vi.mock("@datadog/browser-rum", () => ({ datadogRum: { addError: vi.fn() } }));
 vi.mock("../../utils/waap", async () => {
   class ExternalWalletLoginError extends Error {
     override name = "ExternalWalletLoginError";
-    constructor(readonly loginMethod: "injected" | "walletconnect") {
+    constructor(
+      readonly loginMethod: "injected" | "walletconnect",
+      readonly walletRdns?: string
+    ) {
       super(loginMethod);
     }
   }
@@ -124,6 +127,18 @@ describe("useLoginFlow: external wallet chosen in the WaaP window", () => {
 
     expect(connectAsync).toHaveBeenCalledTimes(2);
     expect(connectAsync).toHaveBeenNthCalledWith(2, { connector: metaMask });
+  });
+
+  // With two extensions, window.ethereum may belong to a different wallet from the one picked.
+  it("uses the connector of the wallet picked in WaaP's window, by its rdns", async () => {
+    const rabby = announcedConnector("io.rabby", otherWallet);
+    const metaMask = announcedConnector("io.metamask", ethereum);
+    connectors = [waap, metaMask, rabby, injected];
+    connectAsync.mockRejectedValueOnce(new ExternalWalletLoginError("injected", "io.rabby")).mockResolvedValueOnce({});
+
+    await signInWithWaap();
+
+    expect(connectAsync).toHaveBeenNthCalledWith(2, { connector: rabby });
   });
 
   it("falls back to MetaMask's announced connector when it wraps window.ethereum", async () => {
