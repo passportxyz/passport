@@ -61,14 +61,20 @@ export async function apiKeyRateLimit(req: Request, _res: Response): Promise<num
   const rateLimit = Number.parseFloat(cachedRateLimit);
 
   if (Number.isNaN(rateLimit)) {
-    const { data } = await axios.get<RateLimitResponse>(
-      `${process.env.SCORER_ENDPOINT}/internal/embed/validate-api-key`,
-      {
+    let data: RateLimitResponse;
+    try {
+      ({ data } = await axios.get<RateLimitResponse>(`${process.env.SCORER_ENDPOINT}/internal/embed/validate-api-key`, {
         headers: {
           "X-API-KEY": apiKey,
         },
+      }));
+    } catch (error) {
+      const status = (error as { response?: { status?: number } })?.response?.status;
+      if (status === 401 || status === 403) {
+        throw new ApiError("Unauthorized! Invalid 'X-API-KEY'", "401_UNAUTHORIZED");
       }
-    );
+      throw error;
+    }
 
     const rateLimit = parseRateLimit(data.embed_rate_limit);
 

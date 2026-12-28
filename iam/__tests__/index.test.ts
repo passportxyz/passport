@@ -132,6 +132,59 @@ describe("POST /challenge", function () {
   });
 });
 
+describe("POST /challenge with invalid input", function () {
+  it.each([
+    ["no payload", {}, "Missing payload from challenge request body"],
+    ["a null payload", { payload: null }, "Missing payload from challenge request body"],
+    [
+      "a non-string address",
+      { payload: { type: "Simple", address: 123 } },
+      "Invalid address in challenge request body",
+    ],
+    ["a non-string type", { payload: { type: 1, address: MOCK_ADDRESS } }, "Invalid type in challenge request body"],
+    [
+      "an invalid address",
+      { payload: { type: "Simple", address: "0x0" } },
+      "Invalid address in challenge request body",
+    ],
+  ])("returns 400 for %s", async (_name, body, error) => {
+    const response = await request(app)
+      .post("/api/v0.0.0/challenge")
+      .send(body)
+      .set("Accept", "application/json")
+      .expect(400)
+      .expect("Content-Type", /json/);
+
+    expect(response.body).toEqual({ error, code: 400 });
+  });
+
+  it.each([
+    ["malformed JSON", '{"payload": {"type": "Simple",'],
+    ["a JSON string", '"payload"'],
+    ["JSON null", "null"],
+  ])("returns 400 for a body that is %s", async (_name, body) => {
+    const response = await request(app)
+      .post("/api/v0.0.0/challenge")
+      .set("Content-Type", "application/json")
+      .send(body)
+      .expect(400)
+      .expect("Content-Type", /json/);
+
+    expect(response.body).toEqual({ error: "Bad Request", code: 400 });
+  });
+
+  it("returns 413 for a body over the size limit", async () => {
+    const response = await request(app)
+      .post("/api/v0.0.0/challenge")
+      .set("Content-Type", "application/json")
+      .send(JSON.stringify({ payload: { type: "x".repeat(5 * 1024 * 1024), address: MOCK_ADDRESS } }))
+      .expect(413)
+      .expect("Content-Type", /json/);
+
+    expect(response.body).toEqual({ error: "Payload Too Large", code: 413 });
+  });
+});
+
 const getMockEIP712Credential = (provider: string, address: string): VerifiableCredential => {
   return {
     "@context": ["https://www.w3.org/2018/credentials/v1"],

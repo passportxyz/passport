@@ -805,4 +805,53 @@ describe("POST /verify", function () {
       .expect(200)
       .expect("Content-Type", /json/);
   });
+  it.each([
+    ["no payload", { challenge: {} }],
+    ["a non-object payload", { challenge: {}, payload: "bad" }],
+  ])("returns 400 for %s", async (_name, body) => {
+    const response = await request(app)
+      .post("/api/v0.0.0/verify")
+      .send(body)
+      .set("Accept", "application/json")
+      .expect(400)
+      .expect("Content-Type", /json/);
+
+    expect(response.body).toEqual({ error: "Missing payload from verify request body", code: 400 });
+  });
+
+  it("returns 400 when the payload has no types", async () => {
+    (verifyChallengeAndGetAddress as jest.Mock).mockImplementationOnce(() => "0x123456");
+
+    const challenge = {
+      issuer: issuerDid,
+      credentialSubject: {
+        id: "did:pkh:eip155:1:0x123456",
+        provider: "challenge-Simple",
+        address: "0x0",
+        challenge: "123456789ABDEFGHIJKLMNOPQRSTUVWXYZ",
+      },
+    };
+    const payload = { type: "Simple", address: "0x123456", proofs: { signature: "pass" } };
+
+    const response = await request(app)
+      .post("/api/v0.0.0/verify")
+      .send({ challenge, payload })
+      .set("Accept", "application/json")
+      .expect(400)
+      .expect("Content-Type", /json/);
+
+    expect(response.body).toEqual({ error: "Missing types from verify request body", code: 400 });
+    expect(verifyProvidersAndIssueCredentialsMock).not.toHaveBeenCalled();
+  });
+
+  it("returns 400 for a malformed JSON body", async () => {
+    const response = await request(app)
+      .post("/api/v0.0.0/verify")
+      .set("Content-Type", "application/json")
+      .send('{"challenge": {}, "payload": ')
+      .expect(400)
+      .expect("Content-Type", /json/);
+
+    expect(response.body).toEqual({ error: "Bad Request", code: 400 });
+  });
 });

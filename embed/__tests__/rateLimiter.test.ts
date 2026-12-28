@@ -63,6 +63,22 @@ describe("apiKeyRateLimit", () => {
     expect(limit).toBe(10); // 100 requests per 10 minutes = 10 per minute
   });
 
+  it("rejects an API key the scorer refuses with a 401", async () => {
+    for (const status of [401, 403]) {
+      mockedAxios.get.mockRejectedValueOnce({ response: { status } });
+      await expect(apiKeyRateLimit(req, res)).rejects.toMatchObject({
+        statusCode: 401,
+        message: "Unauthorized! Invalid 'X-API-KEY'",
+      });
+    }
+  });
+
+  it("passes other scorer failures through", async () => {
+    const error = { response: { status: 502 } };
+    mockedAxios.get.mockRejectedValueOnce(error);
+    await expect(apiKeyRateLimit(req, res)).rejects.toBe(error);
+  });
+
   it("throws if embed_rate_limit is missing", async () => {
     mockedAxios.get.mockResolvedValueOnce({
       data: { some_other_key: "100/10m" },

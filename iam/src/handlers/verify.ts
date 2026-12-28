@@ -1,6 +1,7 @@
 import {
   CredentialResponseBody,
   ErrorResponseBody,
+  RequestPayload,
   ValidResponseBody,
   VerifyRequestBody,
 } from "@gitcoin/passport-types";
@@ -20,9 +21,20 @@ const { ApiError, createHandler } = serverUtils;
 // ---- Generate & Verify methods
 import * as DIDKit from "@spruceid/didkit-wasm-node";
 
+const getRequestedTypes = (payload: RequestPayload): string[] => {
+  if (!Array.isArray(payload.types)) {
+    throw new ApiError("Missing types from verify request body", "400_BAD_REQUEST");
+  }
+  return payload.types.filter((type) => type);
+};
+
 // All provider exports from platforms
 export const verifyHandler = createHandler<VerifyRequestBody, CredentialResponseBody[]>(async (req, res) => {
   const { challenge, payload } = req.body;
+
+  if (!payload || typeof payload !== "object") {
+    throw new ApiError("Missing payload from verify request body", "400_BAD_REQUEST");
+  }
 
   // Check for JWT authentication first (new SIWE-based flow)
   const authHeader = req.headers.authorization as string | undefined;
@@ -37,7 +49,7 @@ export const verifyHandler = createHandler<VerifyRequestBody, CredentialResponse
       console.log(`JWT authenticated request for address: ${jwtAddress}`);
       payload.address = jwtAddress;
 
-      const types = payload.types.filter((type) => type);
+      const types = getRequestedTypes(payload);
       const providersGroupedByPlatforms = groupProviderTypesByPlatform(types);
 
       const { credentials } = await verifyProvidersAndIssueCredentials(
@@ -84,7 +96,7 @@ export const verifyHandler = createHandler<VerifyRequestBody, CredentialResponse
     );
   }
 
-  const types = payload.types.filter((type) => type);
+  const types = getRequestedTypes(payload);
   const providersGroupedByPlatforms = groupProviderTypesByPlatform(types);
 
   const result = await verifyProvidersAndIssueCredentials(providersGroupedByPlatforms, address, payload);
