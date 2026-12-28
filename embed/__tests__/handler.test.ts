@@ -199,3 +199,60 @@ describe("autoVerificationHandler", function () {
     });
   });
 });
+
+describe("API key validation", function () {
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  it("returns 401 when the scorer rejects the API key", async () => {
+    (axios.get as jest.Mock<() => Promise<unknown>>).mockRejectedValueOnce({ response: { status: 401 } });
+
+    const response = await request(app)
+      .get("/embed/score/123/0x0000000000000000000000000000000000000000")
+      .set("Accept", "application/json")
+      .set("x-api-key", "invalid-key")
+      .expect(401)
+      .expect("Content-Type", /json/);
+
+    expect(response.body).toEqual({ error: "Unauthorized! Invalid 'X-API-KEY'", code: 401 });
+  });
+});
+
+describe("getChallengeHandler", function () {
+  it.each([
+    ["no payload", {}, "Missing payload from challenge request body"],
+    ["a non-object payload", { payload: "bad" }, "Missing payload from challenge request body"],
+    [
+      "a non-string address",
+      { payload: { type: "Simple", address: 123 } },
+      "Invalid address in challenge request body",
+    ],
+    ["a non-string type", { payload: { type: ["Simple"], address: "0x0" } }, "Invalid type in challenge request body"],
+    [
+      "an invalid address",
+      { payload: { type: "Simple", address: "0x0" } },
+      "Invalid address in challenge request body",
+    ],
+  ])("returns 400 for %s", async (_name, body, error) => {
+    const response = await request(app)
+      .post("/embed/challenge")
+      .set("Accept", "application/json")
+      .send(body)
+      .expect(400)
+      .expect("Content-Type", /json/);
+
+    expect(response.body).toEqual({ error, code: 400 });
+  });
+
+  it("returns 400 for a malformed JSON body", async () => {
+    const response = await request(app)
+      .post("/embed/challenge")
+      .set("Content-Type", "application/json")
+      .send('{"payload": ')
+      .expect(400)
+      .expect("Content-Type", /json/);
+
+    expect(response.body).toEqual({ error: "Bad Request", code: 400 });
+  });
+});
