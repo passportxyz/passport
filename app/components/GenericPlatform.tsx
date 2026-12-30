@@ -211,40 +211,22 @@ export const GenericPlatform = ({
 
       setVerificationResponse(verifyCredentialsResponse.credentials || []);
 
+      // Capture a specific failure reason to surface in the VerificationStatuses.Failed toast.
+      // We collect this here (while we have the credentials) but show it via getVerificationMessageParams
+      // so the user sees exactly one toast with both the reason and the "See Details" link.
+      let verificationFailureMessage: string | null = null;
+      if (verifiedCredentials.length === 0 && selectedProviders.length > 0) {
+        const allCredentials = verifyCredentialsResponse.credentials || [];
+        const firstErrorResponse = allCredentials.find(
+          (c: any) => c && typeof c === "object" && "error" in c && c.error && typeof c.error === "string"
+        ) as { error: string } | undefined;
+        verificationFailureMessage = firstErrorResponse?.error ?? null;
+      }
+
       // If the stamp was selected and can be claimed, return the {provider, credential} to add the stamp
       // If the stamp was not selected, return {provider} to delete the stamp
       // If the stamp was selected but cannot be claimed, return null to do nothing and
       //   therefore keep any existing valid stamp if it exists
-      // If no verified credentials and we expected some, show an error
-      // But still allow the code to continue to handlePatchStamps for keeping/deleting existing stamps
-      if (verifiedCredentials.length === 0 && selectedProviders.length > 0) {
-        const allCredentials = verifyCredentialsResponse.credentials || [];
-        if (allCredentials.length > 0) {
-          // There were credentials but they all had errors or were invalid
-          const firstErrorResponse = allCredentials.find(
-            (c: any) => c && typeof c === "object" && "error" in c && c.error && typeof c.error === "string"
-          ) as { error: string } | undefined;
-          if (firstErrorResponse?.error) {
-            failure({
-              title: "Verification Failed",
-              message: firstErrorResponse.error,
-              testId: platform.platformId,
-            });
-          } else {
-            failure({
-              title: "Verification Failed",
-              message: "Unable to verify your stamp. Please check that you meet all requirements and try again.",
-              testId: platform.platformId,
-            });
-          }
-        } else {
-          failure({
-            title: "Verification Failed",
-            message: "No verification response received. Please try again.",
-            testId: platform.platformId,
-          });
-        }
-      }
 
       const stampPatches = platformProviderIds
         .map((provider: PROVIDER_ID) => {
@@ -304,7 +286,8 @@ export const GenericPlatform = ({
           verificationStatus,
           updatedVerifiedProviders,
           initialMinusUpdated,
-          updatedMinusInitial
+          updatedMinusInitial,
+          verificationFailureMessage
         )
       );
 
@@ -360,7 +343,8 @@ export const GenericPlatform = ({
     verificationStatus: VerificationStatuses,
     initialMinusUpdated: Set<PROVIDER_ID>,
     updatedMinusInitial: Set<PROVIDER_ID>,
-    updatedVerifiedProviders: Set<PROVIDER_ID>
+    updatedVerifiedProviders: Set<PROVIDER_ID>,
+    failureReason?: string | null
   ) => {
     // Switch statement to determine which toast message to display based on VerificationStatuses enum
     let title, message;
@@ -393,7 +377,7 @@ export const GenericPlatform = ({
       case VerificationStatuses.Failed:
         title = "Verification Failed";
         status = "failure";
-        message = "Please make sure you fulfill the requirements for this stamp.";
+        message = failureReason || "Please make sure you fulfill the requirements for this stamp.";
         break;
     }
 

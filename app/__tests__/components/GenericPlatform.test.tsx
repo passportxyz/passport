@@ -281,6 +281,39 @@ describe("Multiple EVM platforms", () => {
   });
 });
 
+it("should show specific provider error in a single toast with See Details link when verification fails", async () => {
+  const specificError = "You have 50 hours. 100 hours required.";
+  vi.mocked(fetchVerifiableCredential).mockResolvedValue({
+    credentials: [{ code: 403, error: specificError }],
+  });
+
+  const drawer = () => (
+    <ChakraProvider>
+      <GenericPlatform
+        isOpen={true}
+        platform={new Ens.EnsPlatform()}
+        platFormGroupSpec={Ens.ProviderConfig}
+        platformScoreSpec={EnsScoreSpec}
+        onClose={() => {}}
+      />
+    </ChakraProvider>
+  );
+  renderWithContext(mockCeramicContext, drawer());
+
+  const verifyButtons = screen.getAllByText("Check Eligibility");
+  fireEvent.click(verifyButtons[0]);
+
+  await waitFor(() => {
+    // Specific error message should appear in the toast
+    expect(screen.getByText(specificError)).toBeInTheDocument();
+    // "See Details" link should be present in the same toast
+    expect(screen.getByText("See Details")).toBeInTheDocument();
+  });
+
+  // Generic fallback message should NOT appear — only one toast fires
+  expect(screen.queryByText("Please make sure you fulfill the requirements for this stamp.")).not.toBeInTheDocument();
+});
+
 it("should indicate that there was an error issuing the credential", async () => {
   const drawer = () => (
     <ChakraProvider>
